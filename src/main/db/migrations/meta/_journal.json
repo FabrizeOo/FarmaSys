@@ -8,6 +8,20 @@
       "when": 1794590552453,
       "tag": "0000_base",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1794591666769,
+      "tag": "0001_esquema_completo",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1794591684069,
+      "tag": "0002_solo_insercion",
+      "breakpoints": true
     }
   ]
 }

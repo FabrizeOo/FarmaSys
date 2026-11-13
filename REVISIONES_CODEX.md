@@ -54,3 +54,23 @@ Los 5 `it.fails` se convirtieron en pruebas normales: 189/189 pasan.
 
 Sin hallazgos críticos en la revisión → no se requirió segunda ronda.
 Total fase 1: 6 hallazgos, 6 corregidos, 0 justificados.
+
+---
+
+## 2026-11-13 · Fase 2 (esquema + semilla) · Trabajo cruzado + 4 rondas de revisión
+
+**Reparto:** Claude escribió el esquema (50 tablas), los triggers append-only y los tests de invariantes de la semilla (`seed-invariants.test.ts`). Codex escribió la semilla y el borrado (`src/main/db/seed/**`) usando esos tests como criterio de aceptación. Claude revisó el código de Codex: correcto (FEFO real, sin saldos negativos, importes vía `computeSale`); 3 observaciones menores registradas (costo total vs. unitario en `sale_item_costs` → documentado en el esquema; compras demo en unidades base; sal argon2 determinista solo para cuentas demo).
+
+| Ronda | # | Severidad | Hallazgo | Resolución |
+|---|---|---|---|---|
+| 1 | 1 | IMPORTANTE | Triggers append-only solo comparaban algunas columnas: cambiando `synced_at` se podía mover un movimiento a otra sucursal o cambiar `qty_units` | Corregido: triggers generados comparando TODAS las columnas salvo `updated_at`/`synced_at`; extendidos a pagos, lotes vendidos, anulaciones, devoluciones y controlados |
+| 1 | 2 | IMPORTANTE | La semilla sobrescribía permisos y límites de roles existentes | Corregido: solo crea roles faltantes |
+| 1 | 3 | IMPORTANTE | Aprobaciones offline sembradas como "verificada" (saltaban la cola de revisión) | Corregido: recientes `offline_sin_verificar`, antiguas `revisada` |
+| 2 | 4 | IMPORTANTE | `INSERT OR REPLACE` esquivaba los triggers (recursive_triggers apagado) | Corregido: `PRAGMA recursive_triggers = ON` en toda conexión de escritura + test |
+| 2 | 5 | IMPORTANTE | `sale_returns` sin protección | Corregido + generador `scripts/gen-append-only-triggers.cjs` |
+| 3 | 6 | CRÍTICO | El borrado eliminaba cualquier cuenta `demo.*`, incluso reales | Corregido: la semilla registra los ids que crea (`demo_profile_ids`) y solo borra esos |
+| 3 | 7 | IMPORTANTE | Credenciales offline demo con permisos por defecto en vez de los del rol | Corregido: snapshot desde `role_permissions` |
+| 3 | 8 | IMPORTANTE | IGV de compras demo calculado también sobre líneas exoneradas/inafectas | Corregido: IGV por línea según afectación |
+| 4 | 9 | IMPORTANTE | No existe botón en la interfaz para borrar datos de prueba | **Justificado (se difiere a la fase 3):** la acción exige sesión con `config.editar` + PIN de administrador; el login es la fase 3. El canal IPC ya existe y exige permiso + frase de confirmación. Es el primer entregable de la fase 3 |
+
+Total fase 2: 9 hallazgos, 8 corregidos, 1 justificado. Sin críticos abiertos. 224 tests en verde.

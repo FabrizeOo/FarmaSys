@@ -10,6 +10,8 @@ export function applyPragmas(sqlite: Sqlite): void {
   sqlite.pragma('journal_mode = WAL')
   sqlite.pragma('synchronous = NORMAL')
   sqlite.pragma('foreign_keys = ON')
+  // Sin esto, INSERT OR REPLACE borraría filas sin disparar los triggers de solo inserción.
+  sqlite.pragma('recursive_triggers = ON')
   sqlite.pragma('busy_timeout = 5000')
   // Caché moderada (~16 MB) para no castigar PCs con poca memoria.
   sqlite.pragma('cache_size = -16000')

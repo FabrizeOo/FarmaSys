@@ -1,4 +1,4 @@
-import { text } from 'drizzle-orm/sqlite-core'
+import { integer, text } from 'drizzle-orm/sqlite-core'
 
 /**
  * Columnas comunes de toda tabla sincronizable (CLAUDE.md §2).
@@ -13,3 +13,12 @@ export const commonColumns = () => ({
   deletedAt: text(),
   syncedAt: text()
 })
+
+/** Montos en céntimos (enteros). */
+export const cents = () => integer().notNull().default(0)
+
+/** Booleanos guardados como 0/1. */
+export const bool = () => integer({ mode: 'boolean' }).notNull().default(false)
+
+/** JSON serializado como texto. */
+export const json = () => text({ mode: 'json' })

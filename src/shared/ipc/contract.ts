@@ -63,6 +63,12 @@ export interface SyncStatus {
   lastSyncAt: string | null
 }
 
+export interface DemoStatus {
+  hasDemoData: boolean
+  products: number
+  sales: number
+}
+
 // ---------- Canales ----------
 
 export const ipcContract = {
@@ -71,7 +77,11 @@ export const ipcContract = {
   'prefs.get': channel<Prefs>()(z.undefined(), 'public'),
   'prefs.update': channel<Prefs>()(prefsPatchSchema, 'public'),
   'sync.status': channel<SyncStatus>()(z.undefined(), 'public'),
-  'app.relaunch': channel<void>()(z.undefined(), 'public')
+  'app.relaunch': channel<void>()(z.undefined(), 'public'),
+  'demo.status': channel<DemoStatus>()(z.undefined(), 'public'),
+  'demo.seed': channel<DemoStatus>()(z.undefined(), 'config.editar'),
+  /** Exige escribir la frase de confirmación: es irreversible. */
+  'demo.wipe': channel<DemoStatus>()(z.object({ confirmation: z.literal('BORRAR DATOS DE PRUEBA') }), 'config.editar')
 } as const
 
 export type IpcContract = typeof ipcContract

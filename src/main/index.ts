@@ -10,6 +10,7 @@ import { applySecurityPolicies, isTrustedSender } from './security'
 import { createMainWindow, getMainWindow } from './window'
 import { registerSystemHandlers, setSchemaVersion } from './domains/system/handlers'
 import { heavyWorker } from './services/worker-pool'
+import { demoStatus, registerDemoHandlers, seedIfEmpty } from './domains/demo/handlers'
 
 app.setAppUserModelId('pe.farmasys.app')
 
@@ -111,7 +112,13 @@ async function bootstrap(): Promise<void> {
     setSchemaVersion(result.schemaVersion)
     log.info(`Base de datos lista (${result.schemaVersion}); migraciones aplicadas: ${result.applied}`)
 
+    // Solo desarrollo/pruebas: cargar datos de prueba automáticamente en una base vacía.
+    if (process.env['FARMASYS_SEED_DEMO'] === '1' && !demoStatus(db).hasDemoData && demoStatus(db).products === 0) {
+      seedIfEmpty(db)
+    }
+
     registerSystemHandlers()
+    registerDemoHandlers()
     registerIpc(isTrustedSender)
     const win = createMainWindow()
     if (SMOKE_TEST) runSmokeTest(win)
