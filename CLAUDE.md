@@ -306,3 +306,20 @@ Antes de generar el instalador final, pide a Codex una revisión adversarial
 completa de todo el proyecto con foco en seguridad, integridad de datos y
 casos borde del punto de venta. Corrige lo crítico y deja el resto documentado
 en PENDIENTES.md.
+
+## 12. REQUISITOS ADICIONALES (aprobados 2026-11-13)
+- Plan v2 (PLAN.md) aprobado, incluidas las propuestas de §5: aprobaciones con PIN
+  offline van a la cola de revisión del supervisor; la sobreventa entre PCs genera una
+  "discrepancia de stock" auditada (sin cupos por terminal).
+- **Modo una sola PC**: muchas farmacias tienen una sola computadora. La app debe
+  funcionar completa sin Supabase (la nube es opcional: respaldo y dashboard remoto).
+  Sin nube: sin restricciones multi-PC, enrolamiento y series locales automáticas.
+- **Modo configuración**: área protegida (solo administrador, con PIN) para configurar
+  todo el sistema: farmacia, series, impuestos, impresora, nube, usuarios, sucursales,
+  terminales, respaldos, rendimiento y datos de prueba.
+- **Compatibilidad y rendimiento**: debe funcionar en PCs antiguas y nuevas.
+  Builds Windows x64 y 32 bits (ia32); consumo de memoria bajo, arranque rápido,
+  tablas virtualizadas, sin animaciones pesadas y un "modo liviano" para PCs antiguas.
+  Ver DECISIONES.md sobre versiones de sistema operativo soportadas.
+- **Boletas/facturación**: investigar desde ya proveedores PSE/OSE y el formato de
+  boleta/ticket (requisitos SUNAT del comprobante impreso) para presentarlos al usuario.
