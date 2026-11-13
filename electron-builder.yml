@@ -1,0 +1,42 @@
+# Configuración del instalador. Se completa en la fase 12 (ícono, firma, publicación de updates).
+appId: pe.farmasys.app
+productName: FarmaSys
+copyright: FarmaSys
+directories:
+  buildResources: resources
+  output: release/${version}
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+  - '!src/**'
+  - '!tests/**'
+  - '!supabase/**'
+  - '!docs/**'
+extraResources:
+  - from: src/main/db/migrations
+    to: migrations
+asarUnpack:
+  - node_modules/better-sqlite3/**
+  - node_modules/@node-rs/**
+# better-sqlite3 v13 usa N-API (binario compatible con Electron sin recompilar).
+npmRebuild: false
+win:
+  target:
+    - target: nsis
+      arch: [x64, ia32]
+  artifactName: FarmaSys-Setup-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: FarmaSys
+  language: '3082'
+linux:
+  target: [AppImage, deb]
+  category: Office
+mac:
+  target: [dmg]
+  category: public.app-category.business

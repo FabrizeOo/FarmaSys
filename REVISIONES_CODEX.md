@@ -29,3 +29,28 @@ Veredicto de Codex: **needs-attention**. 16 hallazgos: 11 CRÍTICOS, 5 IMPORTANT
 | 16 | IMPORTANTE | Recalcular bloquea el main/POS | Corregido: WAL + worker_thread + test de latencia del POS |
 
 Corregidos: 14 · Corregidos parcialmente con justificación: 2 · Rechazados: 0.
+
+---
+
+## 2026-11-13 · Fase 1 (base) · Tests independientes + revisión de código
+
+**Tests escritos por Codex** (`tests/unit/{money,tax,dates}`, `tests/integration/{migrate,ipc-dispatch}`): 189 casos, con propiedades de 500 casos aleatorios. Encontraron 5 bugs en código de Claude:
+
+| # | Severidad | Hallazgo | Resolución |
+|---|---|---|---|
+| T1 | CRÍTICO | `sumCents` perdía precisión en una suma intermedia que desborda (`[MAX, 2, -2]`) sin avisar | Corregido: `addCents` verifica cada suma parcial |
+| T2 | CRÍTICO | `computeSale` podía devolver totales fuera del rango seguro | Corregido: todas las sumas usan `sumCents` |
+| T3 | CRÍTICO | `computeChange` podía devolver un vuelto fuera de rango; aceptaba total negativo | Corregido: rechaza total negativo y verifica el resultado |
+| T4 | MENOR | `isValidIsoDate('0099-01-01')` devolvía false (Date.UTC trata 0–99 como 19xx) | Corregido con `setUTCFullYear` |
+| T5 | IMPORTANTE | `addDays` aceptaba días fraccionarios y truncaba en silencio | Corregido: exige entero |
+
+Los 5 `it.fails` se convirtieron en pruebas normales: 189/189 pasan.
+
+**Revisión `/codex:review`** (working tree de la fase): 1 hallazgo.
+
+| # | Severidad | Hallazgo | Resolución |
+|---|---|---|---|
+| R1 | IMPORTANTE | Con tema "Automático", al cambiar la apariencia de Windows el botón de tema quedaba desactualizado e invertía mal el tema | Corregido: el store guarda `isDark` resuelto y lo actualiza con el evento del sistema |
+
+Sin hallazgos críticos en la revisión → no se requirió segunda ronda.
+Total fase 1: 6 hallazgos, 6 corregidos, 0 justificados.
