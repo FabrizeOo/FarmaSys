@@ -12,7 +12,20 @@ export function rendererBaseUrl(): string {
 
 function isAppUrl(url: string | undefined): boolean {
   if (!url) return false
-  return url.startsWith(rendererBaseUrl())
+  const base = rendererBaseUrl()
+  if (base.startsWith('file:')) {
+    // En Windows la letra de unidad puede venir en mayúscula o minúscula (C: / c:).
+    const norm = (u: string) => {
+      const decoded = decodeURI(u)
+      return process.platform === 'win32' ? decoded.toLowerCase() : decoded
+    }
+    try {
+      return norm(url).startsWith(`${norm(base)}/`)
+    } catch {
+      return false
+    }
+  }
+  return url === base || url.startsWith(`${base}/`)
 }
 
 export function isTrustedSender(event: IpcMainInvokeEvent): boolean {

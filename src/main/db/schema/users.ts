@@ -45,7 +45,9 @@ export const profiles = sqliteTable(
     pinHash: text(),
     /** Colegiatura del Químico Farmacéutico (CQFP). */
     cqfp: text(),
-    active: bool().default(true)
+    active: bool().default(true),
+    /** El administrador reinició la contraseña: debe cambiarla al ingresar. */
+    mustChangePassword: bool()
   },
   (t) => [uniqueIndex('profiles_username_uq').on(t.username), index('profiles_branch_idx').on(t.branchId)]
 )
@@ -84,17 +86,31 @@ export const approvals = sqliteTable(
       .notNull()
       .references(() => profiles.id),
     terminalId: text().references(() => terminals.id),
-    /** pin_online | pin_offline */
+    /** pin_online | pin_offline | pin_local (modo una sola PC: la base local es la autoridad) */
     method: text().notNull(),
     /** verificada | offline_sin_verificar | revisada | rechazada */
     status: text().notNull(),
     approvedAt: text().notNull(),
     reviewedBy: text().references(() => profiles.id),
     reviewedAt: text(),
-    reviewNotes: text()
+    reviewNotes: text(),
+    /** Momento en que la operación aprobada la usó (una aprobación sirve una sola vez). */
+    consumedAt: text(),
+    /** Entidad que consumió la aprobación (p. ej. id de la venta anulada). */
+    consumedRef: text()
   },
   (t) => [index('approvals_status_idx').on(t.status)]
 )
+
+/** Intentos fallidos de PIN por usuario en esta PC (solo local). */
+export const pinAttempts = sqliteTable('pin_attempts', {
+  profileId: text()
+    .primaryKey()
+    .references(() => profiles.id),
+  failedAttempts: integer().notNull().default(0),
+  lockedUntil: text(),
+  updatedAt: text().notNull()
+})
 
 /** Auditoría: append-only. Nunca se edita ni se borra. */
 export const auditLog = sqliteTable(

@@ -1,4 +1,4 @@
-import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { BrowserWindow, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
@@ -6,6 +6,7 @@ import {
   IPC_INVOKE,
   ipcContract,
   type Channel,
+  type Access,
   type EventName,
   type IpcEvents,
   type OutputOf,
@@ -13,7 +14,8 @@ import {
 } from '@shared/ipc/contract'
 import { AppError, GENERIC_ERROR_MESSAGE, type Result } from '@shared/errors'
 import { MoneyError } from '@shared/money'
-import { getSession, type Session } from '../session'
+import { CONFIG_MODE_MINUTES } from '@shared/auth'
+import { getSession, patchSession, type Session } from '../session'
 import { log } from '../logger'
 
 export interface HandlerContext {
@@ -44,13 +46,44 @@ function zodToFields(error: z.ZodError): Record<string, string> {
   return fields
 }
 
-function checkAccess(channel: Channel, session: Session | null): void {
-  const access = ipcContract[channel].access
+/**
+ * Revisa la sesión antes de cada llamada (p. ej. la cierra por inactividad).
+ * La registra el dominio de autenticación; devuelve la sesión vigente o null.
+ */
+type SessionGuard = (session: Session) => Session | null
+let sessionGuard: SessionGuard = (s) => s
+export function setSessionGuard(fn: SessionGuard): void {
+  sessionGuard = fn
+}
+
+/** Se llama cuando una acción de configuración renueva el plazo (para avisar a la interfaz). */
+let onConfigRenewed: () => void = () => undefined
+export function setConfigRenewedHook(fn: () => void): void {
+  onConfigRenewed = fn
+}
+
+/** Con contraseña temporal solo se permite cambiarla o salir (CLAUDE.md §4). */
+const ALLOWED_WITH_TEMP_PASSWORD = new Set<string>(['auth.changePassword', 'auth.logout', 'auth.activity', 'auth.session'])
+
+function checkAccess(channel: Channel, session: Session | null, now: number): void {
+  const spec = ipcContract[channel] as { access: Access; configMode?: boolean }
+  const access = spec.access
   if (access === 'public') return
   if (!session) throw new AppError('NO_AUTENTICADO', 'Su sesión terminó. Vuelva a ingresar.')
+  if (session.mustChangePassword && !ALLOWED_WITH_TEMP_PASSWORD.has(channel)) {
+    throw new AppError('SIN_PERMISO', 'Primero debe cambiar su contraseña temporal.')
+  }
   if (access === 'session') return
   if (!session.permissions.has(access)) {
     throw new AppError('SIN_PERMISO', 'Su usuario no tiene permiso para esta acción.')
+  }
+  if (spec.configMode) {
+    if (!session.configModeUntil || session.configModeUntil <= now) {
+      throw new AppError('MODO_CONFIGURACION', 'Ingrese su PIN para entrar al modo configuración.')
+    }
+    // Ventana deslizante: cada acción de configuración renueva el tiempo.
+    patchSession(session.userId, { configModeUntil: now + CONFIG_MODE_MINUTES * 60_000 })
+    onConfigRenewed()
   }
 }
 
@@ -70,8 +103,9 @@ export async function dispatch(
     const handler = handlers.get(typed)
     if (!handler) throw new AppError('CANAL_DESCONOCIDO', 'Acción no disponible todavía.')
 
-    const session = sessionOverride === undefined ? getSession() : sessionOverride
-    checkAccess(typed, session)
+    const raw0 = sessionOverride === undefined ? getSession() : sessionOverride
+    const session = raw0 ? sessionGuard(raw0) : null
+    checkAccess(typed, session, Date.now())
 
     const parsed = ipcContract[typed].input.safeParse(envelope.data.input)
     if (!parsed.success) {
@@ -102,4 +136,9 @@ export function registerIpc(isTrustedSender: (event: IpcMainInvokeEvent) => bool
 
 export function emit<E extends EventName>(target: WebContents | null | undefined, event: E, payload: IpcEvents[E]): void {
   if (target && !target.isDestroyed()) target.send(`${IPC_EVENT_PREFIX}${event}`, payload)
+}
+
+/** Envía un evento a todas las ventanas de la app. */
+export function broadcast<E extends EventName>(event: E, payload: IpcEvents[E]): void {
+  for (const win of BrowserWindow.getAllWindows()) emit(win.webContents, event, payload)
 }

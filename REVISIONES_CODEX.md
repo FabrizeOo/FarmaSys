@@ -74,3 +74,36 @@ Total fase 1: 6 hallazgos, 6 corregidos, 0 justificados.
 | 4 | 9 | IMPORTANTE | No existe botón en la interfaz para borrar datos de prueba | **Justificado (se difiere a la fase 3):** la acción exige sesión con `config.editar` + PIN de administrador; el login es la fase 3. El canal IPC ya existe y exige permiso + frase de confirmación. Es el primer entregable de la fase 3 |
 
 Total fase 2: 9 hallazgos, 8 corregidos, 1 justificado. Sin críticos abiertos. 224 tests en verde.
+
+---
+
+## 2026-11-13 · Fase 3 (usuarios, roles, ingreso, auditoría) · Trabajo cruzado + 4 rondas de revisión
+
+**Reparto:** Claude implementó autenticación, aprobaciones, usuarios/roles, asistente, auditoría, modo configuración e interfaz. Codex escribió de forma independiente los tests de `ids.ts`/`validators.ts` (168, sin bugs) y de toda la fase 3 (199 tests), encontrando 5 bugs reales.
+
+**Bugs encontrados por los tests de Codex (todos corregidos; los `it.fails` pasaron a pruebas normales):**
+
+| # | Severidad | Hallazgo | Resolución |
+|---|---|---|---|
+| T1 | CRÍTICO | Se podían consumir aprobaciones borradas lógicamente | `consumeApproval` exige `deleted_at IS NULL` |
+| T2 | CRÍTICO | Un rol borrado contaba como administrador de reserva | `assertAdminRemains` solo cuenta roles vigentes |
+| T3 | CRÍTICO | `currentPin`/`supervisor_pin` quedaban visibles en la auditoría | Filtro por palabras (camelCase/snake_case); booleanos como `hasPin` se conservan |
+| T4 | IMPORTANTE | Se ofrecían aprobadores con rol borrado | Filtro `roles.deleted_at IS NULL` |
+| T5 | IMPORTANTE | JSON canónico confundía arrays dispersos con vacíos | Recorrido por índice |
+
+**Revisiones `/codex:review`:**
+
+| Ronda | # | Severidad | Hallazgo | Resolución |
+|---|---|---|---|---|
+| 1 | 1 | CRÍTICO | Borrar demo podía dejar la instalación sin administrador (cajero real sobrevive → sin asistente) | `safeWipeDemo`: rechaza si quedan usuarios reales sin administrador con PIN; test |
+| 1 | 2 | IMPORTANTE | Cambiar contraseña/PIN no aplicaba el bloqueo (adivinar contraseña en sesión desatendida) | `reauthenticate` con el mismo contador; al bloquear se cierra la sesión; test |
+| 1 | 3 | IMPORTANTE | La contraseña temporal solo se exigía en la interfaz | Lista blanca de canales en main; test |
+| 1 | 4 | IMPORTANTE | La interfaz no conocía la renovación del modo configuración (cerraba formularios) | El main publica la sesión al renovar |
+| 1 | 5 | IMPORTANTE | La cola de revisión ocultaba pendientes revisables tras las 8 primeras | Se excluyen las propias en main + "Ver todas"; test |
+| 2 | 6 | CRÍTICO | El asistente podía crear un admin sin permisos administrativos (rol editado en demo) | `ensureAdminCore` + `assertAdminRemains` en el asistente; test |
+| 2 | 7 | IMPORTANTE | Sin aviso de actividad durante el cambio obligatorio de contraseña | `useActivityPing` en la puerta de sesión |
+| 3 | 8 | IMPORTANTE | Un admin sin CQFP podía aprobar venta de controlados | Acciones con `requiresCqfp`; filtrado y verificación; test |
+| 3 | 9 | IMPORTANTE | `Date`/`Map` en el contenido aprobado se serializaban como `{}` | Solo JSON plano (`z.json()` + `TypeError`); test |
+| 4 | 10 | IMPORTANTE | En ventanas bajas el asistente no permitía desplazarse hasta los botones | Contenedor de alto fijo con scroll (asistente, ingreso y cambio de contraseña) |
+
+Total fase 3: 15 hallazgos (5 por tests + 10 por revisión), 15 corregidos, 0 justificados. Ronda 4 sin críticos. 600 tests en verde y prueba de humo de 3 escenarios.

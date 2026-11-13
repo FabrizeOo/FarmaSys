@@ -1,143 +1,103 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
-import { Monitor, Moon, Sun } from 'lucide-react'
-import type { Prefs, SystemInfo } from '@shared/ipc/contract'
-import { call, errorMessage } from '@/lib/api'
+import { useEffect, useState } from 'react'
+import { Lock, LockOpen } from 'lucide-react'
+import type { Permission } from '@shared/permissions'
+import { call } from '@/lib/api'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Switch } from '@/components/ui/switch'
+import { ConfigUnlock } from '@/components/auth/ConfigUnlock'
 import { cn } from '@/lib/utils'
-import { usePrefs } from '@/stores/prefs'
+import { useSession } from '@/stores/session'
+import { AuditSection } from './AuditSection'
+import { DemoSection } from './DemoSection'
+import { RolesSection } from './RolesSection'
+import { SecuritySection } from './SecuritySection'
+import { ThisComputerSection } from './ThisComputerSection'
+import { UsersSection } from './UsersSection'
 
-function Row({ title, help, children }: { title: string; help: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-6 py-4">
-      <div>
-        <p className="font-medium">{title}</p>
-        <p className="text-sm text-muted-foreground">{help}</p>
-      </div>
-      {children}
-    </div>
-  )
+interface Tab {
+  id: string
+  label: string
+  /** Requiere modo configuración (PIN). */
+  locked: boolean
+  permission?: Permission
+  render: () => React.JSX.Element
 }
 
-const THEMES: { value: Prefs['theme']; label: string; icon: typeof Sun }[] = [
-  { value: 'light', label: 'Claro', icon: Sun },
-  { value: 'dark', label: 'Oscuro', icon: Moon },
-  { value: 'system', label: 'Automático', icon: Monitor }
+const TABS: Tab[] = [
+  { id: 'pc', label: 'Esta computadora', locked: false, render: () => <ThisComputerSection /> },
+  { id: 'usuarios', label: 'Usuarios', locked: true, permission: 'usuarios.gestionar', render: () => <UsersSection /> },
+  { id: 'roles', label: 'Roles y permisos', locked: true, permission: 'usuarios.gestionar', render: () => <RolesSection /> },
+  { id: 'seguridad', label: 'Seguridad', locked: true, permission: 'config.ver', render: () => <SecuritySection /> },
+  { id: 'demo', label: 'Datos de prueba', locked: true, permission: 'config.editar', render: () => <DemoSection /> },
+  { id: 'auditoria', label: 'Auditoría', locked: false, permission: 'auditoria.ver', render: () => <AuditSection /> }
 ]
 
+/** Muestra el tiempo restante del modo configuración y lo bloquea al vencer. */
+function useConfigMode(): boolean {
+  const until = useSession((s) => s.session?.configModeUntil ?? null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!until) return
+    const id = window.setInterval(() => setNow(Date.now()), 15_000)
+    return () => window.clearInterval(id)
+  }, [until])
+  return !!until && Date.parse(until) > now
+}
+
 /**
- * Modo configuración. En esta fase solo incluye las preferencias de esta PC; las secciones de
- * farmacia, series, impuestos, usuarios, nube, etc. se agregan en sus fases (protegidas con PIN).
+ * Modo configuración (CLAUDE.md §12): lo que afecta a todo el sistema exige el PIN del administrador.
+ * Las secciones de farmacia, series, impresora, nube, sucursales y respaldos se suman en sus fases.
  */
 export default function ConfigPage() {
-  const prefs = usePrefs((s) => s.prefs)
-  const update = usePrefs((s) => s.update)
-  const [info, setInfo] = useState<SystemInfo | null>(null)
-  const [needsRestart, setNeedsRestart] = useState(false)
-
-  useEffect(() => {
-    call('system.info').then(setInfo).catch(() => undefined)
-  }, [])
-
-  const save = async (patch: Partial<Prefs>) => {
-    try {
-      await update(patch)
-      if ('disableGpu' in patch) setNeedsRestart(true)
-      toast.success('Preferencia guardada')
-    } catch (e) {
-      toast.error(errorMessage(e))
-    }
-  }
-
-  if (!prefs) return null
+  const session = useSession((s) => s.session)
+  const setSession = useSession((s) => s.setSession)
+  const unlocked = useConfigMode()
+  const [active, setActive] = useState('pc')
+  const perms = new Set(session?.permissions ?? [])
+  const canUnlock = perms.has('config.ver')
+  const visible = TABS.filter((t) => !t.permission || perms.has(t.permission))
+  const tab = visible.find((t) => t.id === active) ?? visible[0]!
+  const needsUnlock = tab.locked && !unlocked
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Esta computadora</CardTitle>
-          <CardDescription>Estas opciones solo afectan a esta PC.</CardDescription>
-        </CardHeader>
-        <CardContent className="divide-y divide-border">
-          <Row title="Tema" help="Colores claros u oscuros. Automático sigue a Windows.">
-            <div className="flex gap-2">
-              {THEMES.map(({ value, label, icon: Icon }) => (
-                <Button
-                  key={value}
-                  variant={prefs.theme === value ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => void save({ theme: value })}
-                >
-                  <Icon className="!size-4" /> {label}
-                </Button>
-              ))}
-            </div>
-          </Row>
-          <Row title="Texto grande" help="Aumenta el tamaño de letras y botones.">
-            <Switch
-              checked={prefs.textSize === 'grande'}
-              onCheckedChange={(v) => void save({ textSize: v ? 'grande' : 'normal' })}
-              aria-label="Texto grande"
-            />
-          </Row>
-          <Row
-            title="Modo liviano"
-            help="Para computadoras antiguas: quita animaciones y efectos para que todo responda más rápido."
+    <div className="mx-auto grid max-w-5xl gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="Secciones de configuración">
+          {visible.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={t.id === tab.id}
+              onClick={() => setActive(t.id)}
+              className={cn(
+                'flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                t.id === tab.id ? 'bg-card shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {t.locked && !unlocked && <Lock className="size-3.5" />}
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {unlocked && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void call('config.lock').then(setSession)}
+            title="Salir del modo configuración"
           >
-            <Switch
-              checked={prefs.lightMode}
-              onCheckedChange={(v) => void save({ lightMode: v })}
-              aria-label="Modo liviano"
-            />
-          </Row>
-          <Row
-            title="Desactivar aceleración gráfica"
-            help="Úselo solo si la pantalla parpadea o se ve en negro. Requiere reiniciar el programa."
-          >
-            <Switch
-              checked={prefs.disableGpu}
-              onCheckedChange={(v) => void save({ disableGpu: v })}
-              aria-label="Desactivar aceleración gráfica"
-            />
-          </Row>
-          {needsRestart && (
-            <div className="flex items-center justify-between gap-4 py-4">
-              <p className="text-sm">El cambio se aplicará al reiniciar FarmaSys.</p>
-              <Button
-                variant="outline"
-                onClick={() => call('app.relaunch').catch((e) => toast.error(errorMessage(e)))}
-              >
-                Reiniciar ahora
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            <LockOpen className="!size-4" /> Bloquear configuración
+          </Button>
+        )}
+      </div>
 
-      {info && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Información del equipo</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className={cn('grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm selectable')}>
-              <dt className="text-muted-foreground">Versión</dt>
-              <dd>FarmaSys {info.appVersion}</dd>
-              <dt className="text-muted-foreground">Sistema</dt>
-              <dd>
-                {info.platform} {info.arch} ({info.osRelease})
-              </dd>
-              <dt className="text-muted-foreground">Memoria</dt>
-              <dd>{(info.totalMemoryMb / 1024).toFixed(1)} GB</dd>
-              <dt className="text-muted-foreground">Procesador</dt>
-              <dd>{info.cpuCount} núcleos</dd>
-              <dt className="text-muted-foreground">Carpeta de datos</dt>
-              <dd className="break-all">{info.dataDir}</dd>
-            </dl>
-          </CardContent>
-        </Card>
+      {needsUnlock ? (
+        canUnlock ? (
+          <ConfigUnlock />
+        ) : (
+          <p className="text-muted-foreground">Su usuario no puede entrar al modo configuración.</p>
+        )
+      ) : (
+        <div key={tab.id}>{tab.render()}</div>
       )}
     </div>
   )

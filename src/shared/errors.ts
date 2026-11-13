@@ -8,6 +8,14 @@ export type ErrorCode =
   | 'REGLA_NEGOCIO'
   | 'CANAL_DESCONOCIDO'
   | 'INTERNO'
+  | 'CREDENCIALES'
+  | 'BLOQUEADO'
+  | 'DESACTIVADO'
+  | 'VENCIDO'
+  | 'SIN_CONFIGURAR'
+  | 'SIN_PIN'
+  | 'PIN_INCORRECTO'
+  | 'MODO_CONFIGURACION'
 
 export interface AppErrorPayload {
   code: ErrorCode

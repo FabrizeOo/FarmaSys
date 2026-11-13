@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { usePrefs } from '@/stores/prefs'
 import { NAV_ITEMS } from './nav'
 import { SyncIndicator } from './SyncIndicator'
+import { UserMenu } from './UserMenu'
 
 function Clock() {
   const [now, setNow] = useState(() => new Date())
@@ -40,6 +41,7 @@ export function Topbar() {
         >
           {isDark ? <Sun /> : <Moon />}
         </Button>
+        <UserMenu />
       </div>
     </header>
   )

@@ -6,6 +6,7 @@ import { call, errorMessage } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePrefs } from '@/stores/prefs'
+import { ReviewQueueCard } from './home/ReviewQueueCard'
 
 function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
   return (
@@ -37,6 +38,7 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
+      <ReviewQueueCard />
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">Bienvenido a FarmaSys</CardTitle>

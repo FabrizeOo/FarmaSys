@@ -3,13 +3,21 @@ import { Outlet, useNavigate } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { NAV_ITEMS } from './nav'
+import { ApprovalHost } from '@/components/auth/ApprovalDialog'
+import { useSession } from '@/stores/session'
 
 function useGlobalShortcuts() {
   const navigate = useNavigate()
+  const permissions = useSession((s) => s.session?.permissions)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey) return
-      const item = NAV_ITEMS.find((n) => n.shortcut && n.shortcut.toLowerCase() === e.key.toLowerCase())
+      const item = NAV_ITEMS.find(
+        (n) =>
+          n.shortcut &&
+          n.shortcut.toLowerCase() === e.key.toLowerCase() &&
+          (!n.permission || permissions?.includes(n.permission))
+      )
       if (item) {
         e.preventDefault()
         navigate(item.to)
@@ -17,7 +25,7 @@ function useGlobalShortcuts() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [navigate])
+  }, [navigate, permissions])
 }
 
 export function AppLayout() {
@@ -33,6 +41,7 @@ export function AppLayout() {
           </Suspense>
         </main>
       </div>
+      <ApprovalHost />
     </div>
   )
 }

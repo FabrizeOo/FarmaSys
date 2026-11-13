@@ -1,31 +1,41 @@
-// Arranca la app compilada con una carpeta de datos temporal y espera "SMOKE OK".
+// Arranca la app compilada con carpetas de datos temporales y espera "SMOKE OK".
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import electronPath from 'electron'
 
-const dataDir = mkdtempSync(join(tmpdir(), 'farmasys-smoke-'))
-const env = { ...process.env, FARMASYS_SMOKE_TEST: '1', FARMASYS_DATA_DIR: dataDir, ELECTRON_RENDERER_URL: '' }
-// VS Code y otras herramientas definen ELECTRON_RUN_AS_NODE; con ella Electron corre como Node puro.
-delete env.ELECTRON_RUN_AS_NODE
-const run = () =>
-  spawnSync(electronPath, ['.'], {
-    env,
-    encoding: 'utf8',
-    timeout: 60_000
-  })
+const dirs = []
+const run = (dataDir, extra = {}) => {
+  const env = { ...process.env, FARMASYS_SMOKE_TEST: '1', FARMASYS_DATA_DIR: dataDir, ELECTRON_RENDERER_URL: '', ...extra }
+  // VS Code y otras herramientas definen ELECTRON_RUN_AS_NODE; con ella Electron corre como Node puro.
+  delete env.ELECTRON_RUN_AS_NODE
+  return spawnSync(electronPath, ['.'], { env, encoding: 'utf8', timeout: 90_000 })
+}
+const fresh = () => {
+  const d = mkdtempSync(join(tmpdir(), 'farmasys-smoke-'))
+  dirs.push(d)
+  return d
+}
+
 try {
-  // Dos arranques: el primero crea la base y migra; el segundo abre una base existente.
-  for (const label of ['primer arranque', 'segundo arranque']) {
-    const r = run()
+  const real = fresh()
+  const scenarios = [
+    // Primero: asistente + ingreso + modo configuración. Segundo: base existente → ingreso directo.
+    { label: 'primer arranque', dir: real },
+    { label: 'segundo arranque', dir: real },
+    // Datos de prueba: cargar, ingresar, revisar, borrar y volver al asistente.
+    { label: 'datos de prueba', dir: fresh(), env: { FARMASYS_SMOKE_DEMO: '1' } }
+  ]
+  for (const s of scenarios) {
+    const r = run(s.dir, s.env)
     const out = `${r.stdout}\n${r.stderr}`
     if (r.status !== 0 || !out.includes('SMOKE OK')) {
-      console.error(`Smoke test falló en ${label} (código ${r.status})\n${out}`)
+      console.error(`Smoke test falló en ${s.label} (código ${r.status})\n${out}`)
       process.exit(1)
     }
-    console.log(`✓ ${label}`)
+    console.log(`✓ ${s.label}`)
   }
 } finally {
-  rmSync(dataDir, { recursive: true, force: true })
+  for (const d of dirs) rmSync(d, { recursive: true, force: true })
 }

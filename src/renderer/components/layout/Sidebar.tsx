@@ -1,9 +1,12 @@
 import { NavLink } from 'react-router-dom'
 import { Pill } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useSession } from '@/stores/session'
 import { NAV_ITEMS } from './nav'
 
 export function Sidebar() {
+  const permissions = useSession((s) => s.session?.permissions)
+  const items = NAV_ITEMS.filter((n) => !n.permission || permissions?.includes(n.permission))
   return (
     <aside className="flex w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex h-16 items-center gap-2.5 px-5">
@@ -13,7 +16,7 @@ export function Sidebar() {
         <span className="text-lg font-bold tracking-tight text-white">FarmaSys</span>
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2" aria-label="Menú principal">
-        {NAV_ITEMS.map(({ to, label, icon: Icon, shortcut }) => (
+        {items.map(({ to, label, icon: Icon, shortcut }) => (
           <NavLink
             key={to}
             to={to}

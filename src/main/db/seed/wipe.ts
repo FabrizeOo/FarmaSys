@@ -29,6 +29,7 @@ export function wipeDemoData(db: Db): WipeSummary {
     deleted.local_credentials = 0
     deleted.profiles = 0
     for (const id of demoIds as string[]) {
+      sql.prepare('DELETE FROM pin_attempts WHERE profile_id = ?').run(id)
       deleted.local_credentials += sql.prepare('DELETE FROM local_credentials WHERE profile_id = ?').run(id).changes
       deleted.profiles += sql.prepare('DELETE FROM profiles WHERE id = ?').run(id).changes
     }
