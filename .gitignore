@@ -1,0 +1,9 @@
+node_modules/
+out/
+dist/
+release/
+*.db
+*.db-*
+.env*
+!.env.example
+supabase/.temp/
