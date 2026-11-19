@@ -155,3 +155,26 @@ Total fase 4: 16 hallazgos, 14 corregidos, 1 mitigado, 1 justificado. 787 tests 
 | 9 | Confirmación [high] | IMPORTANTE | Salidas de otro lote del mismo producto permitían una anulación que dejaba el promedio en cero | Corregido: el bloqueo es por producto (cualquier lote); test |
 
 Total fase 5: 9 hallazgos (3 por tests + 6 por revisión), 9 corregidos, 0 justificados.
+
+---
+
+## 2026-11-19 · Fase 6 (punto de venta, impresión, cola SUNAT) · Trabajo cruzado + revisión adversarial
+
+**Reparto:** Claude implementó ventas, caja mínima, cola y configuración SUNAT, y las pantallas. Codex implementó la impresión (comprobante HTML 80 mm/A4 con QR, impresión y PDF) con 52 tests, y escribió 69 tests independientes de ventas y de la cola SUNAT.
+
+| # | Origen | Severidad | Hallazgo | Estado |
+|---|---|---|---|---|
+| 1 | Test de Codex | MENOR | QR SUNAT: documento vacío no se convertía en "-" | Corregido |
+| 2 | Test de Codex | IMPORTANTE | La cola podía reenviar un documento antes de su espera de reintento (reclamo sin revalidar `next_attempt_at`) | Corregido; test |
+| 3 | Test de Codex | IMPORTANTE | Plazo SUNAT con offset −05:00 comparado como texto contra UTC (vencidos 5 h antes) | Corregido: se guarda en UTC; test |
+| 4 | Test de Codex | IMPORTANTE | Boleta > S/ 700 acepta pasaporte | **Justificado:** SUNAT pide documento de identidad del comprador y el pasaporte lo es para extranjeros. Anotado en PENDIENTES_NORMATIVOS.md para el contador |
+| 5 | Adversarial [high] | CRÍTICO | Dos líneas de efectivo perdían el vuelto mostrado | Corregido: una sola línea de efectivo (pantalla y main); test |
+| 6 | Adversarial [high] | CRÍTICO | Anular un pago mixto registraba toda la devolución en el primer medio | Corregido: la devolución replica los medios originales (`mismos_medios`) |
+| 7 | Adversarial [high] | CRÍTICO | El PIN de controlados no sellaba la receta completa | Corregido: sello con todos los campos de la receta; tests de Codex |
+| 8 | Adversarial [high] | CRÍTICO | Registrar una venta eludía `clientes.editar` (creaba o sobrescribía clientes) | Corregido: sin permiso solo se usa la copia en la venta; test |
+| 9 | Adversarial [high] | CRÍTICO | Con el id se podían leer/imprimir ventas de otros cajeros | Corregido: `assertCanView` (vendedor o `caja.ver_todas`); test |
+| 10 | Adversarial [high] | CRÍTICO | Reutilizar el `opId` con otro contenido devolvía la venta anterior | Corregido: huella del contenido, `CONFLICTO` si cambia; test |
+| 11 | Adversarial [medium] | IMPORTANTE | El PDF se guardaba con filtro de Excel | Corregido: filtro PDF |
+| 12 | Confirmación [high] | IMPORTANTE | La huella del opId omitía cliente, receta, efectivo recibido y referencia | Corregido: huella completa; tests |
+
+Total fase 6: 12 hallazgos (4 por tests + 8 por revisión), 11 corregidos, 1 justificado. 1032 tests en verde y prueba de humo con venta, reintento idempotente y anulación con nota de crédito.

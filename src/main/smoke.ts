@@ -114,6 +114,38 @@ export function runSmokeTest(win: BrowserWindow): void {
     await js(`location.hash = '#/compras?tab=nueva'`)
     if (!(await waitFor('#pu-supplier'))) return fail('demo: el formulario de compra no se mostró')
     await shot('demo-08-nueva-compra')
+    // Fase 6: caja, venta con boleta, reintento idempotente, anulación con PIN y nota de crédito.
+    const cashNow = (await invoke('cash.current')) as { ok: boolean; data?: unknown }
+    if (!cashNow.data) {
+      const opened = await invoke('cash.open', { openingCents: 10000 })
+      if (!opened.ok) return fail(`demo: abrir caja ${JSON.stringify(opened)}`)
+    }
+    const saleLines = [{ productId: product.id, unitId: unit.id, qtyUnits: 2, lineDiscountCents: 0 }]
+    const pv = (await invoke('sales.preview', { docType: 'boleta', lines: saleLines, globalDiscountCents: 0 })) as { ok: boolean; data?: { totalCents: number; needsPrescription: boolean } }
+    if (!pv.ok || !pv.data?.totalCents) return fail(`demo: vista previa ${JSON.stringify(pv)}`)
+    const opId = crypto.randomUUID()
+    const rx = pv.data.needsPrescription ? { doctorName: 'Dr. Prueba', doctorCmp: '12345', patientName: 'Paciente Prueba', patientDocNumber: null, prescriptionDate: today, specialPrescriptionNumber: null, notes: null } : null
+    const saleInput = {
+      opId, docType: 'boleta', customerId: null, customer: null, lines: saleLines, globalDiscountCents: 0,
+      payments: [{ method: 'efectivo', amountCents: pv.data.totalCents, receivedCents: pv.data.totalCents + 500, reference: null }],
+      prescription: rx, discountApprovalId: null, controlledApprovalId: null
+    }
+    const sold = (await invoke('sales.register', saleInput)) as { ok: boolean; data?: { id: string; changeCents: number; einvoiceStatus: string | null }; error?: unknown }
+    if (!sold.ok || sold.data?.changeCents !== 500 || sold.data.einvoiceStatus !== 'pendiente') return fail(`demo: venta ${JSON.stringify(sold)}`)
+    const again = (await invoke('sales.register', saleInput)) as { ok: boolean; data?: { id: string } }
+    if (again.data?.id !== sold.data.id) return fail('demo: reintentar la venta la duplicó')
+    const voidPayload = { saleId: sold.data.id, reason: 'Prueba de humo: cliente desistió' }
+    const voidApprovers = (await invoke('approvals.approvers', { action: 'venta.anular' })) as { ok: boolean; data?: { id: string }[] }
+    const voidApproval = (await invoke('approvals.request', { action: 'venta.anular', payload: voidPayload, approverId: voidApprovers.data?.[0]?.id, pin: '1234' })) as { ok: boolean; data?: { approvalId: string } }
+    if (!voidApproval.ok) return fail('demo: aprobación de anulación')
+    const voided = (await invoke('sales.void', { ...voidPayload, approvalId: voidApproval.data!.approvalId })) as { ok: boolean; data?: { voided: boolean }; error?: unknown }
+    if (!voided.ok || !voided.data?.voided) return fail(`demo: anulación ${JSON.stringify(voided)}`)
+    await js(`location.hash = '#/venta'`)
+    if (!(await waitFor('[aria-label="Buscar producto (F2)"]'))) return fail('demo: el punto de venta no se mostró')
+    await shot('demo-09-punto-de-venta')
+    await js(`location.hash = '#/venta?tab=ventas'`)
+    if (!(await waitFor('[aria-label="Ventas"] [role="cell"]'))) return fail('demo: la lista de ventas no se mostró')
+    await shot('demo-10-ventas-hoy')
     await js(`location.hash = '#/'`)
     const wipeLocked = await invoke('demo.wipe', { confirmation: 'BORRAR DATOS DE PRUEBA' })
     if (wipeLocked.error?.code !== 'MODO_CONFIGURACION') return fail('demo.wipe funcionó sin PIN')

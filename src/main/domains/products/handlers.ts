@@ -21,9 +21,14 @@ export function windowOf(ctx: HandlerContext): BrowserWindow | null {
 }
 
 /** Guarda un archivo con el diálogo del sistema. */
-export async function saveWithDialog(ctx: HandlerContext, defaultName: string, data: Buffer): Promise<{ saved: boolean; path: string | null }> {
+export async function saveWithDialog(
+  ctx: HandlerContext,
+  defaultName: string,
+  data: Buffer,
+  filter: { name: string; extensions: string[] } = { name: 'Excel', extensions: ['xlsx'] }
+): Promise<{ saved: boolean; path: string | null }> {
   const win = windowOf(ctx)
-  const opts = { defaultPath: defaultName, filters: [{ name: 'Excel', extensions: ['xlsx'] }] }
+  const opts = { defaultPath: defaultName, filters: [filter] }
   const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
   if (res.canceled || !res.filePath) return { saved: false, path: null }
   try {

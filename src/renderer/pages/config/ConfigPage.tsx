@@ -10,6 +10,7 @@ import { AuditSection } from './AuditSection'
 import { DemoSection } from './DemoSection'
 import { RolesSection } from './RolesSection'
 import { SecuritySection } from './SecuritySection'
+import { SunatSection } from './SunatSection'
 import { ThisComputerSection } from './ThisComputerSection'
 import { UsersSection } from './UsersSection'
 
@@ -27,6 +28,7 @@ const TABS: Tab[] = [
   { id: 'usuarios', label: 'Usuarios', locked: true, permission: 'usuarios.gestionar', render: () => <UsersSection /> },
   { id: 'roles', label: 'Roles y permisos', locked: true, permission: 'usuarios.gestionar', render: () => <RolesSection /> },
   { id: 'seguridad', label: 'Seguridad', locked: true, permission: 'config.ver', render: () => <SecuritySection /> },
+  { id: 'sunat', label: 'SUNAT e impresora', locked: true, permission: 'config.ver', render: () => <SunatSection /> },
   { id: 'demo', label: 'Datos de prueba', locked: true, permission: 'config.editar', render: () => <DemoSection /> },
   { id: 'auditoria', label: 'Auditoría', locked: false, permission: 'auditoria.ver', render: () => <AuditSection /> }
 ]

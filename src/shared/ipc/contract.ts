@@ -29,6 +29,21 @@ import {
   type InventoryAlerts,
   type KardexPage
 } from '../inventory'
+import { sunatConfigInputSchema, type EInvoiceSummary, type SunatConfig } from '../einvoice'
+import {
+  cartPreviewInputSchema,
+  cashOpenInputSchema,
+  customerInputSchema,
+  heldSaleInputSchema,
+  saleInputSchema,
+  saleVoidInputSchema,
+  type CartPreview,
+  type CashSessionInfo,
+  type Customer,
+  type HeldSale,
+  type SaleDetail,
+  type SaleListItem
+} from '../sales'
 import {
   payablePaymentInputSchema,
   purchaseAnnulInputSchema,
@@ -413,7 +428,32 @@ export const ipcContract = {
   'purchases.annul': channel<PurchaseDetail>()(purchaseAnnulInputSchema, 'compras.registrar'),
   'purchases.reorder': channel<ReorderSuggestion[]>()(z.undefined(), 'compras.ver'),
   'payables.list': channel<Payable[]>()(z.object({ includePaid: z.boolean() }), 'cuentas_pagar.gestionar'),
-  'payables.pay': channel<Payable[]>()(payablePaymentInputSchema, 'cuentas_pagar.gestionar')
+  'payables.pay': channel<Payable[]>()(payablePaymentInputSchema, 'cuentas_pagar.gestionar'),
+
+  // Punto de venta
+  'cash.current': channel<CashSessionInfo | null>()(z.undefined(), 'ventas.registrar'),
+  'cash.open': channel<CashSessionInfo>()(cashOpenInputSchema, 'caja.operar'),
+  'sales.preview': channel<CartPreview>()(cartPreviewInputSchema, 'ventas.registrar'),
+  'sales.register': channel<SaleDetail>()(saleInputSchema, 'ventas.registrar'),
+  'sales.get': channel<SaleDetail>()(z.object({ id: idSchema }), 'ventas.registrar'),
+  'sales.list': channel<SaleListItem[]>()(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), mine: z.boolean() }), 'ventas.registrar'),
+  'sales.void': channel<SaleDetail>()(saleVoidInputSchema, 'ventas.registrar'),
+  'sales.print': channel<{ ok: boolean; error: string | null }>()(z.object({ id: idSchema, format: z.enum(['80mm', 'A4']) }), 'ventas.registrar'),
+  'sales.pdf': channel<FileSaved>()(z.object({ id: idSchema }), 'ventas.registrar'),
+  'sales.held': channel<HeldSale[]>()(z.undefined(), 'ventas.registrar'),
+  'sales.hold': channel<HeldSale[]>()(heldSaleInputSchema, 'ventas.registrar'),
+  'sales.deleteHeld': channel<HeldSale[]>()(z.object({ id: idSchema }), 'ventas.registrar'),
+  'customers.search': channel<Customer[]>()(z.object({ q: z.string().max(60) }), 'ventas.registrar'),
+  'customers.save': channel<Customer | null>()(customerInputSchema, 'clientes.editar'),
+
+  // Facturación electrónica (SUNAT)
+  'einvoice.config': channel<SunatConfig>()(z.undefined(), 'config.ver', CFG),
+  'einvoice.saveConfig': channel<SunatConfig>()(sunatConfigInputSchema, 'config.editar', CFG),
+  'einvoice.loadCertificate': channel<SunatConfig>()(z.undefined(), 'config.editar', CFG),
+  'einvoice.summary': channel<EInvoiceSummary>()(z.undefined(), 'ventas.registrar'),
+  'einvoice.retryNow': channel<EInvoiceSummary>()(z.undefined(), 'ventas.registrar'),
+  'printing.config': channel<{ printers: { name: string; isDefault: boolean }[]; selected: string | null }>()(z.undefined(), 'config.ver', CFG),
+  'printing.save': channel<void>()(z.object({ printer: z.string().max(200).nullable() }), 'config.editar', CFG)
 } as const
 
 export type IpcContract = typeof ipcContract

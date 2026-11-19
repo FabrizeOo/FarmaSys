@@ -64,3 +64,30 @@ export function expectStockMatchesLedger(db: Db): void {
     GROUP BY branch_id, lot_id, product_id ORDER BY branch_id, lot_id`).all()
   expect(actual).toEqual(expected)
 }
+
+/** Fixture POS: SQLite migrada, identidad real y las cinco series de la terminal. */
+export async function salesDb() {
+  const fixture = await authDb()
+  ensureSalesSeries(fixture.db)
+  return fixture
+}
+
+export function ensureSalesSeries(db: Db, terminalId = 'terminal'): void {
+  for (const [docType, series] of [
+    ['boleta', 'B001'], ['factura', 'F001'], ['nota_venta', 'NV01'],
+    ['nota_credito_boleta', 'BC01'], ['nota_credito_factura', 'FC01']
+  ]) {
+    if (db.$client.prepare('SELECT 1 FROM document_series WHERE terminal_id = ? AND doc_type = ? AND active = 1 AND deleted_at IS NULL').get(terminalId, docType)) continue
+    db.$client.prepare(`INSERT INTO document_series
+      (id, branch_id, created_at, updated_at, terminal_id, doc_type, series)
+      VALUES (?, 'branch', ?, ?, ?, ?, ?)`).run(`${terminalId}:${docType}`, AT, AT, terminalId, docType, series)
+  }
+}
+
+/** Incluye toda tabla persistente para detectar efectos parciales incluso fuera del inventario. */
+export function salesSnapshot(db: Db) {
+  const tables = db.$client.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]
+  // Hay tablas WITHOUT ROWID. Ordenar las filas serializadas funciona también para ellas y FTS.
+  return Object.fromEntries(tables.map(({ name }) => [name, db.$client.prepare(`SELECT * FROM "${name.replace(/"/g, '""')}"`).all()
+    .map(row => JSON.stringify(row)).sort()]))
+}

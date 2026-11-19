@@ -19,9 +19,10 @@ const SetupWizard = lazy(() => import('@/pages/setup/SetupWizard'))
 const ProductsPage = lazy(() => import('@/pages/products/ProductsPage'))
 const InventoryPage = lazy(() => import('@/pages/inventory/InventoryPage'))
 const PurchasesPage = lazy(() => import('@/pages/purchases/PurchasesPage'))
+const PosPage = lazy(() => import('@/pages/sales/PosPage'))
 
 /** Secciones ya construidas (las demás muestran "en construcción" hasta su fase). */
-const PAGES: Record<string, React.ComponentType> = { '/productos': ProductsPage, '/inventario': InventoryPage, '/compras': PurchasesPage }
+const PAGES: Record<string, React.ComponentType> = { '/productos': ProductsPage, '/inventario': InventoryPage, '/compras': PurchasesPage, '/venta': PosPage }
 const SECTIONS = NAV_ITEMS.filter((n) => n.to !== '/' && n.to !== '/configuracion')
 
 function RequirePermission({ permission, children }: { permission: Permission | undefined; children: ReactNode }) {

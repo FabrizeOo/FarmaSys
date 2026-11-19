@@ -11,3 +11,7 @@ Fuente principal: `docs/investigacion/FORMATO_BOLETA.md` y `docs/investigacion/P
 6. **Afectación de medicamentos**: no se presume exoneración. El contador debe validar la afectación de cada producto (gravado/exonerado/inafecto) y el beneficio del art. 2.p de la Ley del IGV.
 7. **Token del PSE en modo una sola PC (sin Supabase)**: CLAUDE.md §5.7 pide que el token viva en secretos de Supabase. Sin nube, el token tendría que guardarse en la PC (cifrado con safeStorage). Decisión del dueño en la fase 11.
 - **Costo de inventario con o sin IGV (Fase 5):** por defecto se valoriza sin IGV (crédito fiscal). Si la farmacia está en el Nuevo RUS, activar `costo_incluye_igv`. Validar con el contador.
+- **Plazo de envío de comprobantes a SUNAT (Fase 6):** configurable, por defecto 3 días calendario desde la emisión. Confirmar el plazo vigente para boletas (individual o resumen diario) y facturas.
+- **Certificado digital gratuito de SUNAT (Fase 6):** confirmar si la farmacia puede obtener el Certificado Digital Tributario gratuito para el SEE del contribuyente, o si debe comprar uno a una entidad acreditada.
+- **Representación impresa (Fase 6):** el ticket incluye denominación, RUC, serie-número, fecha, cliente, detalle, op. gravadas/exoneradas/inafectas, IGV, total en letras y QR. Validar con el contador antes de producción.
+- **Boleta mayor a S/ 700 (Fase 6):** se exige documento de identidad del comprador y se acepta DNI, carné de extranjería, pasaporte o RUC. Confirmar si SUNAT acepta pasaporte en este caso.
