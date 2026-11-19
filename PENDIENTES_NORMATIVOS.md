@@ -10,3 +10,4 @@ Fuente principal: `docs/investigacion/FORMATO_BOLETA.md` y `docs/investigacion/P
 5. **Nota de venta interna**: no es comprobante de pago. Se imprimirá "NOTA DE VENTA INTERNA — NO ES COMPROBANTE DE PAGO" con numeración propia (decisión de diseño, no leyenda legal).
 6. **Afectación de medicamentos**: no se presume exoneración. El contador debe validar la afectación de cada producto (gravado/exonerado/inafecto) y el beneficio del art. 2.p de la Ley del IGV.
 7. **Token del PSE en modo una sola PC (sin Supabase)**: CLAUDE.md §5.7 pide que el token viva en secretos de Supabase. Sin nube, el token tendría que guardarse en la PC (cifrado con safeStorage). Decisión del dueño en la fase 11.
+- **Costo de inventario con o sin IGV (Fase 5):** hoy el costo de compra se registra con IGV. Si la farmacia está en el Régimen General/MYPE y usa el IGV como crédito fiscal, el contador puede pedir valorizar sin IGV. Validar con el contador.

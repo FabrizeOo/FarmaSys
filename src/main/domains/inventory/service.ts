@@ -205,7 +205,7 @@ export function kardex(db: Db, branchId: string, q: KardexQuery, withCosts: bool
   const rows = db.$client
     .prepare(
       `SELECT m.id, m.occurred_at, m.type, m.qty_base, m.reason, m.ref_type, m.ref_id, m.lot_id, l.lot_code, l.expiry_date, pr.full_name AS user_name,
-              CASE WHEN m.qty_base > 0 THEN COALESCE(c.unit_cost_micro_final, c.unit_cost_micro_provisional) ELSE c.unit_cost_micro_final END AS unit_cost
+              CASE WHEN m.qty_base > 0 OR m.type = 'devolucion_proveedor' THEN COALESCE(c.unit_cost_micro_final, c.unit_cost_micro_provisional) ELSE c.unit_cost_micro_final END AS unit_cost
        FROM inventory_movements m JOIN lots l ON l.id = m.lot_id
        LEFT JOIN movement_costs c ON c.movement_id = m.id LEFT JOIN profiles pr ON pr.id = m.user_id
        WHERE m.branch_id = ? AND m.product_id = ? AND m.deleted_at IS NULL

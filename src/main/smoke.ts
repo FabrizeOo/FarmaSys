@@ -88,6 +88,32 @@ export function runSmokeTest(win: BrowserWindow): void {
     await js(`location.hash = '#/inventario?tab=kardex&producto=${product.id}'`)
     if (!(await waitFor('[aria-label="Kardex"] [role="cell"]'))) return fail('demo: el kardex no se mostró')
     await shot('demo-06-kardex')
+    // Fase 5: compra a crédito con lote nuevo y bonificación; luego la pantalla de compras.
+    const sups = (await invoke('suppliers.list')) as { ok: boolean; data?: { id: string; paymentTermsDays: number }[] }
+    const sup = sups.data?.find((s) => s.paymentTermsDays > 0)
+    if (!sup) return fail('demo: no hay proveedor con crédito')
+    const info = (await invoke('purchases.productInfo', { productId: product.id })) as { ok: boolean; data?: { units: { id: string; factor: number }[] } }
+    const unit = info.data?.units.find((u) => u.factor === 1)
+    if (!unit) return fail(`demo: unidades de compra ${JSON.stringify(info)}`)
+    const expiry = `${new Date().getFullYear() + 2}-06-30`
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date())
+    const purchase = {
+      supplierId: sup.id, docType: 'factura', docSeries: 'F001', docNumber: '999', issueDate: today, paymentCondition: 'credito', dueDate: today, notes: null,
+      items: [{ productId: product.id, unitId: unit.id, qtyUnits: 10, bonusUnits: 2, lotCode: 'SMOKE-1', expiryDate: expiry, unitCostCents: 50, discountCents: 0, newSalePriceCents: null }],
+      acceptShortExpiry: false
+    }
+    const bought = (await invoke('purchases.register', purchase)) as { ok: boolean; data?: { id: string; totalCents: number; lines: { qtyBase: number }[] }; error?: unknown }
+    if (!bought.ok || bought.data?.totalCents !== 500 || bought.data.lines[0]?.qtyBase !== 12) return fail(`demo: compra ${JSON.stringify(bought)}`)
+    const dupPurchase = await invoke('purchases.register', purchase)
+    if (dupPurchase.ok) return fail('demo: se registró dos veces el mismo comprobante')
+    const payables = (await invoke('payables.list', { includePaid: false })) as { ok: boolean; data?: { purchaseId: string }[] }
+    if (!payables.data?.some((p) => p.purchaseId === bought.data!.id)) return fail('demo: la compra a crédito no generó cuenta por pagar')
+    await js(`location.hash = '#/compras'`)
+    if (!(await waitFor('[aria-label="Compras"] [role="cell"]'))) return fail('demo: la lista de compras no se mostró')
+    await shot('demo-07-compras')
+    await js(`location.hash = '#/compras?tab=nueva'`)
+    if (!(await waitFor('#pu-supplier'))) return fail('demo: el formulario de compra no se mostró')
+    await shot('demo-08-nueva-compra')
     await js(`location.hash = '#/'`)
     const wipeLocked = await invoke('demo.wipe', { confirmation: 'BORRAR DATOS DE PRUEBA' })
     if (wipeLocked.error?.code !== 'MODO_CONFIGURACION') return fail('demo.wipe funcionó sin PIN')

@@ -45,7 +45,8 @@ export const APPROVAL_ACTIONS = {
   'inventario.ajustar': { permission: 'inventario.ajustar', label: 'Ajuste de stock' },
   'inventario.baja': { permission: 'inventario.ajustar', label: 'Baja de productos' },
   'inventario.toma_fisica': { permission: 'inventario.toma_fisica', label: 'Confirmar toma de inventario' },
-  'caja.reabrir': { permission: 'caja.reabrir', label: 'Reabrir caja' }
+  'caja.reabrir': { permission: 'caja.reabrir', label: 'Reabrir caja' },
+  'compra.anular': { permission: 'inventario.ajustar', label: 'Anular compra' }
 } as const satisfies Record<string, { permission: Permission; label: string; requiresCqfp?: boolean }>
 
 /** true si la acción solo la puede aprobar un Químico Farmacéutico con CQFP. */

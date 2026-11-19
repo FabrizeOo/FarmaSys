@@ -29,6 +29,20 @@ import {
   type InventoryAlerts,
   type KardexPage
 } from '../inventory'
+import {
+  payablePaymentInputSchema,
+  purchaseAnnulInputSchema,
+  purchaseInputSchema,
+  purchaseListQuerySchema,
+  supplierInputSchema,
+  type Payable,
+  type PurchaseDetail,
+  type PurchasePreview,
+  type PurchaseProductInfo,
+  type PurchaseSummary,
+  type ReorderSuggestion,
+  type Supplier
+} from '../purchases'
 
 /**
  * Contrato IPC único entre renderer y main. Cada canal declara:
@@ -386,7 +400,20 @@ export const ipcContract = {
   /** Contenido exacto que el supervisor debe aprobar para confirmar la toma. */
   'counts.approvalPayload': channel<z.infer<typeof approvalJsonSchema>>()(z.object({ countId: idSchema }), 'inventario.toma_fisica'),
   'counts.confirm': channel<{ adjustments: number }>()(z.object({ countId: idSchema, approvalId: idSchema }), 'inventario.toma_fisica'),
-  'counts.cancel': channel<void>()(z.object({ countId: idSchema }), 'inventario.toma_fisica')
+  'counts.cancel': channel<void>()(z.object({ countId: idSchema }), 'inventario.toma_fisica'),
+
+  // Compras y proveedores
+  'suppliers.list': channel<Supplier[]>()(z.undefined(), 'compras.ver'),
+  'suppliers.save': channel<Supplier>()(z.object({ id: idSchema.nullable(), data: supplierInputSchema }), 'proveedores.editar'),
+  'purchases.list': channel<PurchaseSummary[]>()(purchaseListQuerySchema, 'compras.ver'),
+  'purchases.get': channel<PurchaseDetail>()(z.object({ id: idSchema }), 'compras.ver'),
+  'purchases.productInfo': channel<PurchaseProductInfo>()(z.object({ productId: idSchema }), 'compras.registrar'),
+  'purchases.preview': channel<PurchasePreview>()(purchaseInputSchema, 'compras.registrar'),
+  'purchases.register': channel<PurchaseDetail>()(purchaseInputSchema, 'compras.registrar'),
+  'purchases.annul': channel<PurchaseDetail>()(purchaseAnnulInputSchema, 'compras.registrar'),
+  'purchases.reorder': channel<ReorderSuggestion[]>()(z.undefined(), 'compras.ver'),
+  'payables.list': channel<Payable[]>()(z.object({ includePaid: z.boolean() }), 'cuentas_pagar.gestionar'),
+  'payables.pay': channel<Payable[]>()(payablePaymentInputSchema, 'cuentas_pagar.gestionar')
 } as const
 
 export type IpcContract = typeof ipcContract

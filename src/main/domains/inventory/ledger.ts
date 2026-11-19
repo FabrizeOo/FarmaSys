@@ -87,7 +87,9 @@ export function postMovement(db: Db, m: MovementInput): PostedMovement {
   }
 
   // Las salidas y las entradas sin costo propio se valorizan al promedio vigente (antes de este movimiento).
-  const unitCost = m.qtyBase > 0 && m.unitCostMicro !== null ? m.unitCostMicro : averageCostMicro(db, m.branchId, m.productId)
+  // Excepción: la devolución a proveedor sale al costo original de la compra (revierte su efecto en el promedio).
+  const ownCost = m.unitCostMicro !== null && (m.qtyBase > 0 || m.type === 'devolucion_proveedor')
+  const unitCost = ownCost ? m.unitCostMicro : averageCostMicro(db, m.branchId, m.productId)
   const id = m.id ?? newId()
   sql
     .prepare(
@@ -187,7 +189,7 @@ function divRoundBig(a: bigint, b: bigint): number {
 export function replayRows(db: Db, branchId: string, productId: string): (ReplayRow & { occurred_at: string })[] {
   return db.$client
     .prepare(
-      `SELECT m.id, m.qty_base, m.occurred_at, CASE WHEN m.qty_base > 0 THEN COALESCE(c.unit_cost_micro_final, c.unit_cost_micro_provisional) ELSE c.unit_cost_micro_final END AS unit_cost
+      `SELECT m.id, m.qty_base, m.occurred_at, CASE WHEN m.qty_base > 0 OR m.type = 'devolucion_proveedor' THEN COALESCE(c.unit_cost_micro_final, c.unit_cost_micro_provisional) ELSE c.unit_cost_micro_final END AS unit_cost
        FROM inventory_movements m LEFT JOIN movement_costs c ON c.movement_id = m.id
        WHERE m.branch_id = ? AND m.product_id = ? AND m.deleted_at IS NULL
        ORDER BY m.occurred_at, m.created_at, m.id`
@@ -208,7 +210,7 @@ export function averageCostsMicro(db: Db, branchId: string, productIds: readonly
   if (productIds.length === 0) return out
   const rows = db.$client
     .prepare(
-      `SELECT m.product_id, m.qty_base, CASE WHEN m.qty_base > 0 THEN COALESCE(c.unit_cost_micro_final, c.unit_cost_micro_provisional) ELSE c.unit_cost_micro_final END AS unit_cost
+      `SELECT m.product_id, m.qty_base, CASE WHEN m.qty_base > 0 OR m.type = 'devolucion_proveedor' THEN COALESCE(c.unit_cost_micro_final, c.unit_cost_micro_provisional) ELSE c.unit_cost_micro_final END AS unit_cost
        FROM inventory_movements m LEFT JOIN movement_costs c ON c.movement_id = m.id
        WHERE m.branch_id = ? AND m.deleted_at IS NULL AND m.product_id IN (SELECT value FROM json_each(?))
        ORDER BY m.product_id, m.occurred_at, m.created_at, m.id`

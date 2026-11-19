@@ -136,3 +136,22 @@ Total fase 3: 15 hallazgos (5 por tests + 10 por revisión), 15 corregidos, 0 ju
 
 Total fase 4: 16 hallazgos, 14 corregidos, 1 mitigado, 1 justificado. 787 tests en verde y prueba de humo de 3 escenarios.
 
+---
+
+## 2026-11-18 · Fase 5 (compras y proveedores) · Tests cruzados + revisión adversarial + confirmación
+
+**Reparto:** Claude implementó servicio, IPC y pantallas. Codex escribió 91 tests independientes (integración y unitarios) y encontró 3 bugs reales.
+
+| # | Origen | Severidad | Hallazgo | Estado |
+|---|---|---|---|---|
+| 1 | Test de Codex | IMPORTANTE | Costo micro calculado con `Number` perdía precisión en importes grandes | Corregido: BigInt con redondeo half-up |
+| 2 | Test de Codex | IMPORTANTE | La suma de líneas podía guardar un total con un céntimo menos (fuera de enteros seguros) | Corregido: suma en BigInt y rechazo `VALIDACION` fuera de rango |
+| 3 | Test de Codex | IMPORTANTE | Reanular un comprobante corregido colisionaba el índice único (sufijo con 8 caracteres del UUID v7) | Corregido: sufijo con el id completo |
+| 4 | Adversarial [critical] | CRÍTICO | Anular una compra no revertía su efecto en el costo promedio | Corregido: la devolución a proveedor sale al costo original y el replay lo respeta; test |
+| 5 | Adversarial [critical] | CRÍTICO | Con `compras.registrar` se podían registrar pagos sin `cuentas_pagar.gestionar` | Corregido: contrato IPC e interfaz exigen `cuentas_pagar.gestionar`; test |
+| 6 | Adversarial [high] | IMPORTANTE | Reponer un lote permitía anular una compra de la que ya se había vendido | Corregido: se rechaza si el lote tuvo salidas después de la compra; test |
+| 7 | Adversarial [high] | IMPORTANTE | Cuentas por pagar y saldo de proveedores revelaban costos sin permiso | Corregido: canales de cuentas por pagar con `cuentas_pagar.gestionar`; `pendingCents` null sin ese permiso; test |
+| 8 | Adversarial [high] | IMPORTANTE | El saldo del proveedor sumaba deudas de otras sucursales | Corregido: filtrado por la sucursal de la sesión; test |
+| 9 | Confirmación [high] | IMPORTANTE | Salidas de otro lote del mismo producto permitían una anulación que dejaba el promedio en cero | Corregido: el bloqueo es por producto (cualquier lote); test |
+
+Total fase 5: 9 hallazgos (3 por tests + 6 por revisión), 9 corregidos, 0 justificados.
