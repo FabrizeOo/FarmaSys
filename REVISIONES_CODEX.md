@@ -194,3 +194,19 @@ Total fase 6: 12 hallazgos (4 por tests + 8 por revisión), 11 corregidos, 1 jus
 
 Total fase 7: 4 hallazgos (1 por tests + 3 por revisión), 4 resueltos, 0 críticos. 1094 tests en verde y prueba de humo con ingreso, egreso, cierre con faltante, venta bloqueada con caja cerrada y reapertura con PIN.
 
+
+---
+
+## 2026-11-19 · Fase 8 (dashboard) · Tests cruzados + revisión adversarial + 2 revisiones
+
+**Reparto:** Claude implementó el servicio de indicadores, los canales y la pantalla. Codex escribió 30 tests independientes (18 de integración + 12 unitarios); Claude agregó 2 más para las correcciones.
+
+| # | Origen | Severidad | Hallazgo | Estado |
+|---|---|---|---|---|
+| 1 | Adversarial [high] | IMPORTANTE | Cada consulta recorría todo el kardex (costo promedio) en el proceso main: ~3,6 s con 1 M de movimientos | Corregido: no se calcula sin `costos.ver` y se reutiliza mientras la huella del kardex no cambie; el cálculo inicial en bases enormes queda en PENDIENTES.md (saldo valorizado en la fase de sincronización) |
+| 2 | Adversarial [medium] | CRÍTICO (dinero) | La utilidad restaba el costo ya redondeado y perdía un céntimo en empates de medio céntimo | Corregido: venta × 10 000 − costo en micro-céntimos, un solo redondeo half away from zero; test |
+| 3 | Test de Codex | IMPORTANTE | El caché no detectaba un costo cambiado sin tocar `updated_at` | Corregido: la huella incluye sumas de costos y cantidades; test |
+| 4 | Revisión [P2] | MENOR | Las alertas enlazaban al inventario propio aun viendo otra sucursal | Corregido: sin enlaces al ver otra sucursal |
+| 5 | Revisión [P2] | MENOR | "Actualizar" no recalculaba "Hoy/7/30 días" pasada la medianoche | Corregido |
+
+Revisión de confirmación: sin hallazgos. Total fase 8: 5 hallazgos, 5 corregidos, 0 justificados. 1126 tests en verde y prueba de humo con indicadores sobre 60 días de ventas de prueba.

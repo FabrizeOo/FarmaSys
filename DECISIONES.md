@@ -92,3 +92,13 @@ Formato: fecha — decisión — motivo.
 - 2026-11-19 — **Pagos a proveedores** (cuentas por pagar) no salen de la caja de ventas; si se pagan con efectivo de caja, se registra además un egreso.
 - 2026-11-19 — **Historial** por rango de días de Lima, usuario y PC; sin `caja.ver_todas` cada usuario ve solo sus cajas. Reporte imprimible (80 mm / A4 / PDF) con firmas de cajero y supervisor.
 
+
+## Fase 8 — Dashboard (Indicadores)
+- 2026-11-19 — **Ventas válidas**: el panel cuenta boletas, facturas y notas de venta no anuladas; las notas de crédito no suman. Una venta anulada desaparece de su día original (el panel muestra lo efectivamente vendido; la caja, en cambio, resta la devolución el día de la anulación).
+- 2026-11-19 — **Tarjetas**: el "día" es la fecha final del filtro (por defecto hoy) y se compara con el día anterior y con el mismo día de la semana anterior (−7). Ticket promedio = ventas ÷ número de ventas, redondeado al céntimo.
+- 2026-11-19 — **Utilidad bruta** = venta sin IGV (`base_cents`) − costo de la línea (definitivo si existe, si no el provisional). Las líneas sin costo registrado no suman (ni venta ni costo) y se avisa cuántas son. Con `costo_incluye_igv` (Nuevo RUS) el costo ya trae IGV y la utilidad queda conservadora.
+- 2026-11-19 — **Valor del inventario**: stock vigente (sin vencidos) a costo promedio sin IGV y a precio de venta de la unidad base (o la de menor factor). Lo vencido se muestra aparte, a costo. Se calcula al día de hoy, no al rango.
+- 2026-11-19 — **Sin movimiento**: productos con stock sin ventas en los 90 días que terminan en la fecha final; no se cuentan los que entraron por primera vez dentro de esa ventana (son nuevos).
+- 2026-11-19 — **Ventas por hora** en hora de Lima (UTC−5 fijo, Perú no tiene horario de verano).
+- 2026-11-19 — **Permisos**: el panel exige `dashboard.ver`; utilidad, top por utilidad y valores a costo solo con `costos.ver` (el main ni siquiera los envía); la cola de revisión solo con `revision.supervisar`. Solo el rol administrador consulta otras sucursales (hoy hay una; se completa con la sincronización).
+- 2026-11-19 — **Rendimiento**: gráficos de una sola serie sin animación y la página se carga diferida (Recharts solo se descarga al abrir Indicadores). Rango máximo 366 días.

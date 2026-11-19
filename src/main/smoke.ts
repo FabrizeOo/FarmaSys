@@ -172,6 +172,26 @@ export function runSmokeTest(win: BrowserWindow): void {
     await js(`location.hash = '#/caja?tab=historial'`)
     if (!(await waitFor('[aria-label="Historial de cajas"] [role="cell"]'))) return fail('demo: el historial de cajas no se mostró')
     await shot('demo-12-historial-cajas')
+    // Fase 8: indicadores con 60 días de ventas simuladas.
+    const limaToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date())
+    const from = new Date(Date.parse(`${limaToday}T12:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10)
+    const dash = (await invoke('dashboard.data', { from, to: limaToday, branchId: null })) as {
+      ok: boolean
+      data?: { range: { salesCents: number; count: number; profitCents: number | null }; daily: unknown[]; topByQty: unknown[]; inventory: { costCents: number | null; priceCents: number } }
+      error?: unknown
+    }
+    if (!dash.ok || !dash.data) return fail(`demo: dashboard.data ${JSON.stringify(dash.error)}`)
+    const d = dash.data
+    if (d.daily.length !== 30 || d.range.count === 0 || d.topByQty.length === 0 || d.range.profitCents === null || d.inventory.priceCents <= 0) {
+      return fail(`demo: dashboard incompleto ${JSON.stringify({ ...d.range, days: d.daily.length, top: d.topByQty.length, inv: d.inventory })}`)
+    }
+    log.info(`dashboard: ${JSON.stringify({ range: d.range, inventory: d.inventory })}`)
+    const badRange = await invoke('dashboard.data', { from: limaToday, to: from, branchId: null })
+    if (badRange.ok || badRange.error?.code !== 'VALIDACION') return fail('demo: el dashboard aceptó un rango invertido')
+    await js(`location.hash = '#/indicadores'`)
+    if (!(await waitFor('[aria-label="Resumen del día"]'))) return fail('demo: el dashboard no se mostró')
+    await js('new Promise((r) => setTimeout(r, 500))')
+    await shot('demo-13-indicadores')
     await js(`location.hash = '#/'`)
     const wipeLocked = await invoke('demo.wipe', { confirmation: 'BORRAR DATOS DE PRUEBA' })
     if (wipeLocked.error?.code !== 'MODO_CONFIGURACION') return fail('demo.wipe funcionó sin PIN')

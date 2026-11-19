@@ -6,3 +6,7 @@
 - **Transferencias entre sucursales:** se postergan a la Fase 10.
 - **Índice de búsqueda:** `reindexProduct` borra por `product_id` (columna UNINDEXED, recorrido lineal). Con catálogos de decenas de miles de productos, conviene mapear al `rowid`.
 - **Residuo de valorización (Codex #16):** al agotar un producto puede quedar un residuo ≤ 0,5 microcéntimos por unidad. Si se necesita conservación exacta, guardar el costo total por movimiento de salida (columna nueva) en lugar de solo el unitario.
+
+## Fase 8 — Dashboard
+- Valor del inventario a costo: el primer cálculo recorre todo el kardex (costo promedio); con más de ~1 M de movimientos tarda segundos (luego se reutiliza). En la fase de sincronización, mantener un saldo valorizado por producto actualizado en la misma transacción del movimiento, o calcularlo en el worker.
+- El filtro de sucursal solo sirve cuando haya varias sucursales sincronizadas (fase 10); hoy solo el administrador puede elegir otra.

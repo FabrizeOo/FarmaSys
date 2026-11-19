@@ -37,6 +37,7 @@ import {
   type CashHistoryRow,
   type CashSessionSummary
 } from '../cash'
+import { dashboardQuerySchema, type DashboardBranch, type DashboardData } from '../dashboard'
 import { sunatConfigInputSchema, type EInvoiceSummary, type SunatConfig } from '../einvoice'
 import {
   cartPreviewInputSchema,
@@ -472,7 +473,11 @@ export const ipcContract = {
   'cash.history': channel<CashHistoryRow[]>()(cashHistoryQuerySchema, 'caja.operar'),
   'cash.filters': channel<{ users: { id: string; name: string }[]; terminals: { id: string; name: string }[] }>()(z.undefined(), 'caja.ver_todas'),
   'cash.print': channel<{ ok: boolean; error: string | null }>()(z.object({ sessionId: idSchema, format: z.enum(['80mm', 'A4']) }), 'caja.operar'),
-  'cash.pdf': channel<FileSaved>()(z.object({ sessionId: idSchema }), 'caja.operar')
+  'cash.pdf': channel<FileSaved>()(z.object({ sessionId: idSchema }), 'caja.operar'),
+
+  // Indicadores (dashboard)
+  'dashboard.data': channel<DashboardData>()(dashboardQuerySchema, 'dashboard.ver'),
+  'dashboard.branches': channel<DashboardBranch[]>()(z.undefined(), 'dashboard.ver')
 } as const
 
 export type IpcContract = typeof ipcContract
