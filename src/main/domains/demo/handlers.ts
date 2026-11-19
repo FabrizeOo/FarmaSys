@@ -3,6 +3,7 @@ import { AppError } from '@shared/errors'
 import { limaDate } from '@shared/dates'
 import { getDb, type Db } from '../../db/client'
 import { seedDemoData } from '../../db/seed/seed'
+import { rebuildSearchIndex } from '../products/service'
 import { wipeDemoData, type WipeSummary } from '../../db/seed/wipe'
 import { handle } from '../../ipc/registry'
 import { log } from '../../logger'
@@ -32,6 +33,7 @@ export function seedIfEmpty(db: Db): DemoStatus {
   }
   const started = Date.now()
   seedDemoData(db, { today: limaDate() })
+  rebuildSearchIndex(db)
   log.info(`Datos de prueba cargados en ${Date.now() - started} ms`)
   return demoStatus(db)
 }

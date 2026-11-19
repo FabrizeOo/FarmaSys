@@ -56,6 +56,39 @@ export function runSmokeTest(win: BrowserWindow): void {
     const pending = await invoke('approvals.pending')
     if (!pending.ok || !Array.isArray(pending.data) || pending.data.length === 0) return fail('demo: la cola de revisión está vacía')
     await shot('demo-02-inicio')
+    // Fase 4: catálogo, kardex, alertas y un ajuste con PIN de supervisor.
+    const found = (await invoke('products.search', { q: 'parac' })) as { ok: boolean; data?: { id: string; sellableBase: number }[] }
+    if (!found.ok || !found.data?.length) return fail(`demo: la búsqueda "parac" no encontró nada ${JSON.stringify(found)}`)
+    const product = found.data.find((p) => p.sellableBase > 0) ?? found.data[0]!
+    const alerts = (await invoke('inventory.alerts')) as { ok: boolean; data?: { expired: unknown[]; expiring: unknown[] } }
+    if (!alerts.ok || !alerts.data?.expired.length || !alerts.data.expiring.length) return fail('demo: faltan alertas de vencidos/por vencer')
+    const kx = (await invoke('inventory.kardex', { productId: product.id })) as { ok: boolean; data?: { rows: { balance: number }[]; withCosts: boolean } }
+    if (!kx.ok || !kx.data?.rows.length || !kx.data.withCosts) return fail(`demo: kardex inválido ${JSON.stringify(kx)}`)
+    const detail = (await invoke('products.get', { id: product.id })) as { ok: boolean; data?: { lots: { lotId: string; qtyBase: number; expired: boolean }[] } }
+    const lot = detail.data?.lots.find((l) => l.qtyBase > 0 && !l.expired)
+    if (!lot) return fail('demo: el producto no tiene lotes vigentes')
+    const adj = { type: 'merma', productId: product.id, lotId: lot.lotId, newLot: null, qtyBase: 1, reason: 'Prueba de humo: blíster dañado' }
+    const approvers = (await invoke('approvals.approvers', { action: 'inventario.ajustar' })) as { ok: boolean; data?: { id: string }[] }
+    const approval = (await invoke('approvals.request', { action: 'inventario.ajustar', payload: adj, approverId: approvers.data?.[0]?.id, pin: '1234' })) as {
+      ok: boolean
+      data?: { approvalId: string }
+      error?: unknown
+    }
+    if (!approval.ok) return fail(`demo: aprobación de ajuste ${JSON.stringify(approval.error)}`)
+    const adjusted = (await invoke('inventory.adjust', { ...adj, approvalId: approval.data!.approvalId })) as { ok: boolean; data?: { lotBalance: number }; error?: unknown }
+    if (!adjusted.ok || adjusted.data?.lotBalance !== lot.qtyBase - 1) return fail(`demo: ajuste ${JSON.stringify(adjusted)}`)
+    const replay = await invoke('inventory.adjust', { ...adj, approvalId: approval.data!.approvalId })
+    if (replay.ok) return fail('demo: la aprobación se pudo usar dos veces')
+    await js(`location.hash = '#/productos'`)
+    if (!(await waitFor('[aria-label="Productos"] [role="cell"]'))) return fail('demo: la tabla de productos no se mostró')
+    await shot('demo-04-productos')
+    await js(`location.hash = '#/inventario'`)
+    if (!(await waitFor('[aria-label="Secciones de inventario"]'))) return fail('demo: inventario no se mostró')
+    await shot('demo-05-alertas')
+    await js(`location.hash = '#/inventario?tab=kardex&producto=${product.id}'`)
+    if (!(await waitFor('[aria-label="Kardex"] [role="cell"]'))) return fail('demo: el kardex no se mostró')
+    await shot('demo-06-kardex')
+    await js(`location.hash = '#/'`)
     const wipeLocked = await invoke('demo.wipe', { confirmation: 'BORRAR DATOS DE PRUEBA' })
     if (wipeLocked.error?.code !== 'MODO_CONFIGURACION') return fail('demo.wipe funcionó sin PIN')
     const unlock = await invoke('config.unlock', { pin: '1234' })

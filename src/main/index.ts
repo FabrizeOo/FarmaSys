@@ -15,6 +15,8 @@ import { registerAuthHandlers } from './domains/auth/handlers'
 import { registerSetupHandlers } from './domains/setup/handlers'
 import { registerUserHandlers } from './domains/users/handlers'
 import { registerAuditHandlers } from './domains/audit/handlers'
+import { registerProductHandlers } from './domains/products/handlers'
+import { registerInventoryHandlers } from './domains/inventory/handlers'
 import { runSmokeTest } from './smoke'
 
 app.setAppUserModelId('pe.farmasys.app')
@@ -78,6 +80,8 @@ async function bootstrap(): Promise<void> {
     registerSetupHandlers()
     registerUserHandlers()
     registerAuditHandlers()
+    registerProductHandlers()
+    registerInventoryHandlers()
     registerIpc(isTrustedSender)
     const win = createMainWindow()
     if (SMOKE_TEST) runSmokeTest(win)

@@ -1,0 +1,8 @@
+# Pendientes técnicos
+
+## Fase 4 (productos e inventario)
+- **Rendimiento del costo promedio:** `averageCostMicro` recorre todo el kardex del producto en cada salida, y lo hará en cada venta en la Fase 6. Con historiales grandes conviene un caché de costo promedio por (sucursal, producto), recalculable, para cumplir la meta de buscar + cobrar en menos de 150 ms.
+- **Importación de Excel:** carga el .xlsx completo en memoria. El límite es de 10 MB y solo admin/QF pueden importar, pero un archivo comprimido malicioso podría descomprimirse a mucha memoria. Riesgo aceptado.
+- **Transferencias entre sucursales:** se postergan a la Fase 10.
+- **Índice de búsqueda:** `reindexProduct` borra por `product_id` (columna UNINDEXED, recorrido lineal). Con catálogos de decenas de miles de productos, conviene mapear al `rowid`.
+- **Residuo de valorización (Codex #16):** al agotar un producto puede quedar un residuo ≤ 0,5 microcéntimos por unidad. Si se necesita conservación exacta, guardar el costo total por movimiento de salida (columna nueva) en lugar de solo el unitario.

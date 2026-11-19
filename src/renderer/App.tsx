@@ -16,8 +16,12 @@ import LoginPage from '@/pages/auth/LoginPage'
 // Carga diferida: cada módulo se descarga en memoria solo cuando se abre (arranque más rápido).
 const ConfigPage = lazy(() => import('@/pages/config/ConfigPage'))
 const SetupWizard = lazy(() => import('@/pages/setup/SetupWizard'))
+const ProductsPage = lazy(() => import('@/pages/products/ProductsPage'))
+const InventoryPage = lazy(() => import('@/pages/inventory/InventoryPage'))
 
-const PLACEHOLDERS = NAV_ITEMS.filter((n) => n.to !== '/' && n.to !== '/configuracion')
+/** Secciones ya construidas (las demás muestran "en construcción" hasta su fase). */
+const PAGES: Record<string, React.ComponentType> = { '/productos': ProductsPage, '/inventario': InventoryPage }
+const SECTIONS = NAV_ITEMS.filter((n) => n.to !== '/' && n.to !== '/configuracion')
 
 function RequirePermission({ permission, children }: { permission: Permission | undefined; children: ReactNode }) {
   const allowed = useCan(permission)
@@ -57,17 +61,26 @@ function Gate() {
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="/configuracion" element={<ConfigPage />} />
-          {PLACEHOLDERS.map(({ to, label, permission }) => (
-            <Route
-              key={to}
-              path={to}
-              element={
-                <RequirePermission permission={permission}>
-                  <PlaceholderPage title={label} />
-                </RequirePermission>
-              }
-            />
-          ))}
+          {SECTIONS.map(({ to, label, permission }) => {
+            const Page = PAGES[to]
+            return (
+              <Route
+                key={to}
+                path={to}
+                element={
+                  <RequirePermission permission={permission}>
+                    {Page ? (
+                      <Suspense fallback={<Loading />}>
+                        <Page />
+                      </Suspense>
+                    ) : (
+                      <PlaceholderPage title={label} />
+                    )}
+                  </RequirePermission>
+                }
+              />
+            )
+          })}
           <Route path="*" element={<PlaceholderPage title="Página no encontrada" />} />
         </Route>
       </Routes>

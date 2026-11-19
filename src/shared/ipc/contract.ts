@@ -8,6 +8,27 @@ import {
   usernameSchema
 } from '../auth'
 import { setupInputSchema } from '../setup'
+import {
+  productInputSchema,
+  productSearchSchema,
+  type CatalogOptions,
+  type ImportIssue,
+  type ProductDetail,
+  type ProductRow
+} from '../catalog'
+import {
+  adjustmentInputSchema,
+  countScopeSchema,
+  expiryOnlySchema,
+  initialStockInputSchema,
+  kardexQuerySchema,
+  type AdjustmentResult,
+  type AlertCounts,
+  type CountDetail,
+  type CountSummary,
+  type InventoryAlerts,
+  type KardexPage
+} from '../inventory'
 
 /**
  * Contrato IPC único entre renderer y main. Cada canal declara:
@@ -171,6 +192,28 @@ export interface AuditRow {
   machineName: string | null
 }
 
+/** Vista previa de una importación de Excel (el archivo queda en memoria hasta aplicar o cancelar). */
+export interface ImportPreview {
+  token: string
+  fileName: string
+  validRows: number
+  withInitialStock: number
+  errors: ImportIssue[]
+  /** Primeras filas válidas para revisar. */
+  sample: { rowNumber: number; internalCode: string | null; name: string; laboratory: string | null; units: number; initialQty: number | null }[]
+}
+
+export interface ImportResult {
+  created: number
+  stockLoaded: number
+  errors: ImportIssue[]
+}
+
+export interface FileSaved {
+  saved: boolean
+  path: string | null
+}
+
 export interface AuditPage {
   rows: AuditRow[]
   total: number
@@ -216,6 +259,9 @@ export const auditQuerySchema = z.object({
   from: z.iso.date().optional(),
   to: z.iso.date().optional()
 })
+
+/** Contenido de una aprobación: solo JSON simple (se sella con hash). */
+const approvalJsonSchema = z.json()
 
 // ---------- Canales ----------
 
@@ -267,7 +313,7 @@ export const ipcContract = {
     z.object({
       action: approvalActionSchema,
       // Solo JSON: el contenido aprobado se sella con un hash de su forma canónica.
-      payload: z.json(),
+      payload: approvalJsonSchema,
       approverId: idSchema,
       pin: z.string().regex(/^\d{4,6}$/, 'PIN de 4 a 6 dígitos')
     }),
@@ -298,7 +344,49 @@ export const ipcContract = {
   ),
 
   // Auditoría
-  'audit.list': channel<AuditPage>()(auditQuerySchema, 'auditoria.ver')
+  'audit.list': channel<AuditPage>()(auditQuerySchema, 'auditoria.ver'),
+
+  // Productos
+  'products.search': channel<ProductRow[]>()(productSearchSchema, 'productos.ver'),
+  'products.get': channel<ProductDetail>()(z.object({ id: idSchema }), 'productos.ver'),
+  'products.save': channel<ProductDetail>()(
+    z.object({ id: idSchema.nullable(), product: productInputSchema, priceReason: z.string().trim().max(200).nullable().default(null) }),
+    'productos.editar'
+  ),
+  'products.setActive': channel<ProductDetail>()(z.object({ id: idSchema, active: z.boolean() }), 'productos.editar'),
+  'catalog.options': channel<CatalogOptions>()(z.undefined(), 'productos.ver'),
+  'catalog.createCategory': channel<CatalogOptions>()(z.object({ name: z.string().trim().min(2).max(60) }), 'productos.editar'),
+  'catalog.createLaboratory': channel<CatalogOptions>()(z.object({ name: z.string().trim().min(2).max(80) }), 'productos.editar'),
+  'products.importTemplate': channel<FileSaved>()(z.undefined(), 'productos.importar'),
+  /** Abre el diálogo para elegir el Excel, lo valida y devuelve la vista previa (null = canceló). */
+  'products.importPreview': channel<ImportPreview | null>()(z.undefined(), 'productos.importar'),
+  'products.importApply': channel<ImportResult>()(z.object({ token: z.string().uuid() }), 'productos.importar'),
+  'products.importDiscard': channel<void>()(z.object({ token: z.string().uuid() }), 'productos.importar'),
+
+  // Inventario
+  'inventory.alerts': channel<InventoryAlerts>()(z.undefined(), 'inventario.ver'),
+  'inventory.alertCounts': channel<AlertCounts>()(z.undefined(), 'inventario.ver'),
+  'inventory.kardex': channel<KardexPage>()(kardexQuerySchema, 'inventario.ver'),
+  'inventory.exportKardex': channel<FileSaved>()(kardexQuerySchema, 'inventario.ver'),
+  'inventory.adjust': channel<AdjustmentResult>()(adjustmentInputSchema, 'inventario.ajustar'),
+  'inventory.initialStock': channel<ProductDetail>()(initialStockInputSchema, 'inventario.ajustar'),
+
+  // Toma de inventario físico
+  'counts.list': channel<CountSummary[]>()(z.undefined(), 'inventario.toma_fisica'),
+  'counts.start': channel<CountDetail>()(countScopeSchema, 'inventario.toma_fisica'),
+  'counts.get': channel<CountDetail>()(z.object({ id: idSchema }), 'inventario.toma_fisica'),
+  'counts.setCounted': channel<void>()(
+    z.object({ countId: idSchema, itemId: idSchema, countedBase: z.number().int().min(0).max(10_000_000).nullable() }),
+    'inventario.toma_fisica'
+  ),
+  'counts.addLot': channel<CountDetail>()(
+    z.object({ countId: idSchema, productId: idSchema }).and(expiryOnlySchema),
+    'inventario.toma_fisica'
+  ),
+  /** Contenido exacto que el supervisor debe aprobar para confirmar la toma. */
+  'counts.approvalPayload': channel<z.infer<typeof approvalJsonSchema>>()(z.object({ countId: idSchema }), 'inventario.toma_fisica'),
+  'counts.confirm': channel<{ adjustments: number }>()(z.object({ countId: idSchema, approvalId: idSchema }), 'inventario.toma_fisica'),
+  'counts.cancel': channel<void>()(z.object({ countId: idSchema }), 'inventario.toma_fisica')
 } as const
 
 export type IpcContract = typeof ipcContract

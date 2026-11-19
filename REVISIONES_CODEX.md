@@ -107,3 +107,32 @@ Total fase 2: 9 hallazgos, 8 corregidos, 1 justificado. Sin críticos abiertos. 
 | 4 | 10 | IMPORTANTE | En ventanas bajas el asistente no permitía desplazarse hasta los botones | Contenedor de alto fijo con scroll (asistente, ingreso y cambio de contraseña) |
 
 Total fase 3: 15 hallazgos (5 por tests + 10 por revisión), 15 corregidos, 0 justificados. Ronda 4 sin críticos. 600 tests en verde y prueba de humo de 3 escenarios.
+
+---
+
+## 2026-11-13 / 2026-11-18 · Fase 4 (productos e inventario) · Tests cruzados + 2 revisiones + 2 rondas adversariales
+
+**Reparto:** Claude implementó kardex, FEFO, costo promedio, inventario, productos, búsqueda e interfaz. Codex escribió los exportadores/importadores de Excel y tests independientes de la fase (que encontraron bugs reales: I1, L1, P1-P3).
+
+| # | Origen | Severidad | Hallazgo | Estado |
+|---|---|---|---|---|
+| 1 | Revisión 1 [P1] | CRÍTICO | Recontar un lote movido durante la toma descontaba la venta dos veces | Corregido: el esperado se toma al contar |
+| 2 | Revisión 1 [P2] y test de Codex L1 | CRÍTICO | El valorizado se rehacía con el promedio redondeado y creaba o destruía valor | Corregido |
+| 3 | Revisión 1 [P2] y test de Codex P1 | IMPORTANTE | La búsqueda no priorizaba el código exacto (bm25 es negativo) | Corregido |
+| 4 | Revisión 1 [P2] y test de Codex P3 | IMPORTANTE | Un código manual "P123-TEST" rompía el correlativo automático | Corregido |
+| 5 | Revisión 1 [P2] | IMPORTANTE | El kardex no listaba los lotes agotados en su filtro | Corregido |
+| 6 | Test de Codex I1 | CRÍTICO | El kardex ignoraba el costo definitivo de las salidas | Corregido |
+| 7 | Test de Codex P2 | IMPORTANTE | `ensureSearchIndex` solo comparaba la cantidad de filas | Corregido: reconstrucción completa |
+| 8 | Adversarial 1 [medium] | IMPORTANTE | El promedio quedaba desfasado tras las salidas | Corregido: promedio = valor ÷ cantidad; test |
+| 9 | Adversarial 1 [medium] | IMPORTANTE | Dos unidades podían sobrescribir el mismo registro | Corregido: rechazo `CONFLICTO`; test |
+| 10 | Revisión 2 [P2] | IMPORTANTE | Costo desconocido convertido en cero (inventario inicial sin costo = "gratis") | Corregido: costo `null`; la primera entrada con costo fija el promedio; test |
+| 11 | Revisión 2 [P2] | IMPORTANTE | `consumedRef` del ajuste apuntaba a un id de movimiento inexistente | Corregido: `postMovement` acepta `id`; test |
+| 12 | Revisión 2 [P2] | IMPORTANTE | Reconstrucción FTS cuadrática al arrancar | Corregido: `INSERT … SELECT` en bloque; test 5000 productos < 300 ms |
+| 13 | Adversarial 2 [medium] | IMPORTANTE | Agotar el stock dejaba un residuo de valor sin explicar | Mitigado: la salida que agota toma valor ÷ cantidad; test |
+| 14 | Adversarial 2 [medium] | IMPORTANTE | Apertura del kardex con costo desconocido mostrada como S/ 0 | Corregido: queda `null`; test |
+| 15 | Adversarial 2 [medium] | IMPORTANTE | FTS seguía cuadrático con códigos de barras (subconsulta correlacionada) | Corregido: CTE con `GROUP BY`; test con 5000 códigos |
+
+| 16 | Confirmación [medium] | IMPORTANTE | Insiste en #13: el costo unitario entero en microcéntimos no puede repartir exactamente el valor restante | **Justificado:** el residuo máximo es 0,5 microcéntimos por unidad (S/ 0,00005). Codex lo reprodujo con 9 millones de unidades (S/ 3); con cantidades reales (< 100 000 unidades por producto) es < S/ 0,05 y solo afecta al valorizado informativo, no a la caja ni a los comprobantes. Conservarlo exacto exige guardar el costo total por movimiento (cambio de esquema). Segunda ronda en desacuerdo: se informa al usuario (§11.5); queda en PENDIENTES.md |
+
+Total fase 4: 16 hallazgos, 14 corregidos, 1 mitigado, 1 justificado. 787 tests en verde y prueba de humo de 3 escenarios.
+

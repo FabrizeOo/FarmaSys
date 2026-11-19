@@ -19,7 +19,7 @@ export function wipeDemoData(db: Db): WipeSummary {
       'payable_payments', 'payables', 'purchase_item_costs', 'purchase_items', 'purchases',
       'stock_count_items', 'stock_counts', 'transfer_items', 'transfers', 'stock_discrepancies',
       'movement_costs', 'inventory_movements', 'stock_balances', 'lots',
-      'price_history', 'product_barcodes', 'product_units', 'products', 'categories', 'laboratories',
+      'products_fts', 'price_history', 'product_barcodes', 'product_units', 'products', 'categories', 'laboratories',
       'customers', 'suppliers', 'cash_counts', 'cash_movements', 'cash_sessions', 'approvals'
     ]) deleted[table] = sql.prepare(`DELETE FROM ${table}`).run().changes
     // Solo las cuentas que la semilla registró como propias; jamás por prefijo de nombre.
