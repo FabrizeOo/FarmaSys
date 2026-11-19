@@ -84,3 +84,11 @@ Formato: fecha — decisión — motivo.
 - 2026-11-19 — **Impresión**: el comprobante es HTML (80 mm o A4) con QR; se imprime con el controlador de Windows de la impresora térmica (`webContents.print`, silencioso si hay impresora elegida) o se guarda en PDF. Se eligió esto en vez de ESC/POS crudo porque funciona con cualquier impresora instalada sin módulos nativos. La ventana de impresión no tiene JavaScript ni preload y todo texto se escapa.
 - 2026-11-19 — **Ventas en espera (F10)**: locales por terminal y usuario, máximo 10.
 
+## Fase 7 — Caja
+- 2026-11-19 — **Esperado por medio de pago** = apertura (solo efectivo) + cobros de las ventas de esa caja (monto aplicado: el vuelto ya está descontado) − devoluciones de las anulaciones hechas en esa caja, con los mismos medios del pago original + ingresos − egresos. Una venta anulada en otra caja resta en la caja donde se anuló.
+- 2026-11-19 — **Ingresos y egresos**: solo efectivo, con motivo (mínimo 5 caracteres) y auditoría. Un egreso no puede dejar el efectivo esperado en negativo. No se editan ni se borran.
+- 2026-11-19 — **Cierre con arqueo**: se cuenta el efectivo y cada medio con movimiento; un medio con esperado distinto de cero debe contarse. Si hay diferencia, las observaciones son obligatorias. El cajero ve el esperado (como pide la especificación: "esperado vs contado"); toda diferencia exige observaciones y queda en la auditoría. Se descartó el arqueo a ciegas: no era requisito y el historial y los reportes lo hacían eludible (Codex fase 7 #3). Los medios electrónicos aceptan un contado negativo (devolución de un pago de otro turno); el efectivo no. Los ingresos/egresos llevan `opId`: reintentar no los duplica. Se puede cerrar la caja de otro usuario solo con `caja.ver_todas` (cajas olvidadas).
+- 2026-11-19 — **Reapertura**: PIN de supervisor (`caja.reabrir`) sellado a caja + motivo. Solo la última caja de ese usuario en esa PC y si no tiene otra abierta. El arqueo anterior queda en la auditoría y se reemplaza al volver a cerrar.
+- 2026-11-19 — **Pagos a proveedores** (cuentas por pagar) no salen de la caja de ventas; si se pagan con efectivo de caja, se registra además un egreso.
+- 2026-11-19 — **Historial** por rango de días de Lima, usuario y PC; sin `caja.ver_todas` cada usuario ve solo sus cajas. Reporte imprimible (80 mm / A4 / PDF) con firmas de cajero y supervisor.
+

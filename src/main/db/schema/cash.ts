@@ -44,9 +44,11 @@ export const cashMovements = sqliteTable(
     userId: text()
       .notNull()
       .references(() => profiles.id),
-    occurredAt: text().notNull()
+    occurredAt: text().notNull(),
+    /** Id de operación de la pantalla: reintentar no duplica el movimiento. */
+    opId: text()
   },
-  (t) => [index('cash_movements_session_idx').on(t.sessionId)]
+  (t) => [index('cash_movements_session_idx').on(t.sessionId), uniqueIndex('cash_movements_op_uq').on(t.opId)]
 )
 
 /** Arqueo al cierre: esperado vs contado por método de pago. */

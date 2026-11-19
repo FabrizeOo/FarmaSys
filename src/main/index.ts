@@ -20,6 +20,7 @@ import { registerInventoryHandlers } from './domains/inventory/handlers'
 import { registerPurchaseHandlers } from './domains/purchases/handlers'
 import { registerSalesHandlers } from './domains/sales/handlers'
 import { registerEInvoiceHandlers } from './domains/einvoice/handlers'
+import { registerCashHandlers } from './domains/cash/handlers'
 import { runSmokeTest } from './smoke'
 
 app.setAppUserModelId('pe.farmasys.app')
@@ -88,6 +89,7 @@ async function bootstrap(): Promise<void> {
     registerPurchaseHandlers()
     registerSalesHandlers()
     registerEInvoiceHandlers()
+    registerCashHandlers()
     registerIpc(isTrustedSender)
     const win = createMainWindow()
     if (SMOKE_TEST) runSmokeTest(win)

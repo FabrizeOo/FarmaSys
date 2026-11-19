@@ -178,3 +178,19 @@ Total fase 5: 9 hallazgos (3 por tests + 6 por revisión), 9 corregidos, 0 justi
 | 12 | Confirmación [high] | IMPORTANTE | La huella del opId omitía cliente, receta, efectivo recibido y referencia | Corregido: huella completa; tests |
 
 Total fase 6: 12 hallazgos (4 por tests + 8 por revisión), 11 corregidos, 1 justificado. 1032 tests en verde y prueba de humo con venta, reintento idempotente y anulación con nota de crédito.
+
+---
+
+## 2026-11-19 · Fase 7 (caja) · Trabajo cruzado + revisión adversarial
+
+**Reparto:** Claude implementó el servicio de caja, los canales y la pantalla. Codex hizo el reporte imprimible de caja (26 tests) y 34 tests independientes del servicio.
+
+| # | Origen | Severidad | Hallazgo | Estado |
+|---|---|---|---|---|
+| 1 | Test de Codex | IMPORTANTE | Al volver a cerrar tras reabrir, un medio en cero conservaba el arqueo anterior | Corregido: el arqueo anterior se marca borrado antes de escribir el nuevo; test |
+| 2 | Adversarial [high] | IMPORTANTE | Repetir un ingreso/egreso (doble clic, reintento) lo duplicaba | Corregido: `opId` con índice único (migración 0005) y botón bloqueado; test |
+| 3 | Adversarial [high] | IMPORTANTE | Un medio electrónico con esperado negativo (devolución de otro turno) no se podía arquear | Corregido: contado con signo en medios electrónicos, efectivo no negativo; test |
+| 4 | Adversarial [medium] | IMPORTANTE | El "arqueo a ciegas" se podía eludir (historial, reporte, desglose) | **Resuelto quitando la función:** no era requisito (la especificación pide "esperado vs contado"); el esperado se muestra siempre y toda diferencia exige observaciones y queda auditada |
+
+Total fase 7: 4 hallazgos (1 por tests + 3 por revisión), 4 resueltos, 0 críticos. 1094 tests en verde y prueba de humo con ingreso, egreso, cierre con faltante, venta bloqueada con caja cerrada y reapertura con PIN.
+

@@ -29,6 +29,14 @@ import {
   type InventoryAlerts,
   type KardexPage
 } from '../inventory'
+import {
+  cashCloseInputSchema,
+  cashHistoryQuerySchema,
+  cashMovementInputSchema,
+  cashReopenInputSchema,
+  type CashHistoryRow,
+  type CashSessionSummary
+} from '../cash'
 import { sunatConfigInputSchema, type EInvoiceSummary, type SunatConfig } from '../einvoice'
 import {
   cartPreviewInputSchema,
@@ -453,7 +461,18 @@ export const ipcContract = {
   'einvoice.summary': channel<EInvoiceSummary>()(z.undefined(), 'ventas.registrar'),
   'einvoice.retryNow': channel<EInvoiceSummary>()(z.undefined(), 'ventas.registrar'),
   'printing.config': channel<{ printers: { name: string; isDefault: boolean }[]; selected: string | null }>()(z.undefined(), 'config.ver', CFG),
-  'printing.save': channel<void>()(z.object({ printer: z.string().max(200).nullable() }), 'config.editar', CFG)
+  'printing.save': channel<void>()(z.object({ printer: z.string().max(200).nullable() }), 'config.editar', CFG),
+
+  // Caja
+  /** sessionId null = la caja abierta del usuario en esta PC (null si no hay). */
+  'cash.summary': channel<CashSessionSummary | null>()(z.object({ sessionId: idSchema.nullable() }), 'caja.operar'),
+  'cash.movement': channel<CashSessionSummary>()(cashMovementInputSchema, 'caja.operar'),
+  'cash.close': channel<CashSessionSummary>()(cashCloseInputSchema, 'caja.operar'),
+  'cash.reopen': channel<CashSessionSummary>()(cashReopenInputSchema, 'caja.operar'),
+  'cash.history': channel<CashHistoryRow[]>()(cashHistoryQuerySchema, 'caja.operar'),
+  'cash.filters': channel<{ users: { id: string; name: string }[]; terminals: { id: string; name: string }[] }>()(z.undefined(), 'caja.ver_todas'),
+  'cash.print': channel<{ ok: boolean; error: string | null }>()(z.object({ sessionId: idSchema, format: z.enum(['80mm', 'A4']) }), 'caja.operar'),
+  'cash.pdf': channel<FileSaved>()(z.object({ sessionId: idSchema }), 'caja.operar')
 } as const
 
 export type IpcContract = typeof ipcContract

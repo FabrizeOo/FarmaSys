@@ -146,6 +146,32 @@ export function runSmokeTest(win: BrowserWindow): void {
     await js(`location.hash = '#/venta?tab=ventas'`)
     if (!(await waitFor('[aria-label="Ventas"] [role="cell"]'))) return fail('demo: la lista de ventas no se mostró')
     await shot('demo-10-ventas-hoy')
+    // Fase 7: ingreso, egreso, cierre con faltante y observaciones, y reapertura con PIN.
+    const mv1 = await invoke('cash.movement', { opId: crypto.randomUUID(), type: 'ingreso', amountCents: 2000, reason: 'Prueba de humo: sencillo' })
+    const mv2 = (await invoke('cash.movement', { opId: crypto.randomUUID(), type: 'egreso', amountCents: 500, reason: 'Prueba de humo: movilidad' })) as {
+      ok: boolean
+      data?: { id: string; methods: { method: string; expectedCents: number }[] }
+    }
+    if (!mv1.ok || !mv2.ok || !mv2.data) return fail(`demo: ingreso/egreso ${JSON.stringify(mv2)}`)
+    await js(`location.hash = '#/caja'`)
+    if (!(await waitFor('[aria-label="Secciones de caja"]'))) return fail('demo: la caja no se mostró')
+    await shot('demo-11-caja')
+    const cashExpected = mv2.data.methods.find((m) => m.method === 'efectivo')!.expectedCents
+    const counts = mv2.data.methods.filter((m) => m.method === 'efectivo' || m.expectedCents !== 0).map((m) => ({ method: m.method, countedCents: m.method === 'efectivo' ? cashExpected - 100 : m.expectedCents }))
+    const noNotes = await invoke('cash.close', { sessionId: mv2.data.id, counts, notes: null })
+    if (noNotes.ok) return fail('demo: se cerró la caja con diferencia sin observaciones')
+    const closedCash = (await invoke('cash.close', { sessionId: mv2.data.id, counts, notes: 'Prueba de humo: faltó S/ 1' })) as { ok: boolean; data?: { differenceCents: number | null } }
+    if (!closedCash.ok || closedCash.data?.differenceCents !== -100) return fail(`demo: cierre ${JSON.stringify(closedCash)}`)
+    const saleClosed = await invoke('sales.register', { ...saleInput, opId: crypto.randomUUID() })
+    if (saleClosed.ok) return fail('demo: se vendió con la caja cerrada')
+    const reopenPayload = { sessionId: mv2.data.id, reason: 'Prueba de humo: corregir arqueo' }
+    const reopenApprovers = (await invoke('approvals.approvers', { action: 'caja.reabrir' })) as { data?: { id: string }[] }
+    const reopenApproval = (await invoke('approvals.request', { action: 'caja.reabrir', payload: reopenPayload, approverId: reopenApprovers.data?.[0]?.id, pin: '1234' })) as { ok: boolean; data?: { approvalId: string } }
+    const reopened = (await invoke('cash.reopen', { ...reopenPayload, approvalId: reopenApproval.data?.approvalId })) as { ok: boolean; data?: { status: string } }
+    if (!reopened.ok || reopened.data?.status !== 'abierta') return fail(`demo: reapertura ${JSON.stringify(reopened)}`)
+    await js(`location.hash = '#/caja?tab=historial'`)
+    if (!(await waitFor('[aria-label="Historial de cajas"] [role="cell"]'))) return fail('demo: el historial de cajas no se mostró')
+    await shot('demo-12-historial-cajas')
     await js(`location.hash = '#/'`)
     const wipeLocked = await invoke('demo.wipe', { confirmation: 'BORRAR DATOS DE PRUEBA' })
     if (wipeLocked.error?.code !== 'MODO_CONFIGURACION') return fail('demo.wipe funcionó sin PIN')
