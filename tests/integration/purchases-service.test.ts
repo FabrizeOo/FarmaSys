@@ -62,6 +62,8 @@ describe('compras y proveedores: integración adversarial independiente', () => 
 
   beforeEach(async () => {
     f = await authDb()
+    // Estos casos verifican el costo con IGV incluido (Nuevo RUS); el costo sin IGV por defecto se prueba aparte.
+    setSetting(db(), 'costo_incluye_igv', true, null, AT)
     sequence = 0
     productId = createProduct(db(), { units: [
       { name: 'tableta', factor: 1, priceCents: 100, isDefault: true },
@@ -498,6 +500,16 @@ describe('compras y proveedores: integración adversarial independiente', () => 
       const approval = await authorize(b)
       expect(() => annulPurchase(db(), session(), { purchaseId: b, reason: 'Error de digitación', approvalId: approval }, NOW + 2000)).toThrow(/ya salió mercadería/)
       expect(averageCostMicro(db(), 'branch', productId)).toBeGreaterThan(0)
+    })
+
+    it('por defecto el costo de inventario de un producto gravado es sin IGV; exonerado queda igual', () => {
+      setSetting(db(), 'costo_incluye_igv', false, null, AT)
+      register(input({ items: [line({ lotCode: 'GRAV', unitCostCents: 118, qtyUnits: 10 })] }))
+      expect(averageCostMicro(db(), 'branch', productId)).toBe(1_000_000)
+      const exo = createProduct(db(), { taxAffectation: 'exonerado' })
+      const u = purchaseProductInfo(db(), 'branch', exo, false).units[0]!.id
+      register(input({ items: [line({ productId: exo, unitId: u, lotCode: 'EXO', unitCostCents: 118, qtyUnits: 10 })] }), NOW + 1000)
+      expect(averageCostMicro(db(), 'branch', exo)).toBe(1_180_000)
     })
 
     it('la deuda del proveedor es solo de la sucursal de la sesión y se oculta sin cuentas_pagar.gestionar', () => {

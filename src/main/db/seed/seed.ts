@@ -177,7 +177,8 @@ export function seedDemoData(db: Db, opts: { today: string; randomSeed?: number 
           const bonus = low ? 0 : qty / 10
           const unitCost = Math.max(1, Math.floor(p.price * (55 + batch * 5) / 100))
           const total = qty * unitCost
-          const cost = Math.round(total * 10000 / (qty + bonus))
+          // Costo de inventario sin IGV en productos gravados (igual que el registro de compras).
+          const cost = (p.tax ?? 'gravado') === 'gravado' ? Math.round(total * 100_000_000 / ((qty + bonus) * 11_800)) : Math.round(total * 10000 / (qty + bonus))
           const expiry = dateAt(opts.today, batch === 0 ? (p.index === 0 ? -10 : 15) : batch === 1 ? (p.index % 2 ? 45 : 75) : 365 + p.index * 21)
           const code = `DEMO-${p.index + 1}-${batch + 1}`
           const lot: DemoLot = { id: lotIdFor(p.id, code, expiry), expiry, qty: 0 }

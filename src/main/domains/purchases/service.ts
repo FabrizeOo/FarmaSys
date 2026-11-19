@@ -155,8 +155,17 @@ interface ResolvedLine {
   baseUnitCostMicro: number
 }
 
+/**
+ * Costo de inventario: por defecto SIN IGV en líneas gravadas (el IGV de compra es crédito fiscal y la utilidad se
+ * calcula sobre ventas sin IGV). Con el ajuste `costo_incluye_igv` (Nuevo RUS, sin crédito fiscal) se usa el importe con IGV.
+ */
+function costSettings(db: Db): { igvBp: number; includeIgv: boolean } {
+  return { igvBp: getSetting<number>(db, 'igv_rate_bp', 1800), includeIgv: getSetting<boolean>(db, 'costo_incluye_igv', false) }
+}
+
 function resolveLines(db: Db, input: PurchaseInput): ResolvedLine[] {
   const sql = db.$client
+  const { igvBp, includeIgv } = costSettings(db)
   const prodStmt = sql.prepare('SELECT id, name, tax_affectation FROM products WHERE id = ? AND deleted_at IS NULL')
   const unitStmt = sql.prepare('SELECT factor FROM product_units WHERE id = ? AND product_id = ? AND deleted_at IS NULL')
   return input.items.map((item, i) => {
@@ -170,8 +179,9 @@ function resolveLines(db: Db, input: PurchaseInput): ResolvedLine[] {
     if (lineTotal > BigInt(Number.MAX_SAFE_INTEGER)) throw new AppError('VALIDACION', `Línea ${i + 1}: importe demasiado grande.`)
     const lineTotalCents = Number(lineTotal)
     // La bonificación entra sin costo: reparte el importe entre todas las unidades recibidas (BigInt, redondeo half-up).
-    const num = lineTotal * 10_000n
-    const den = BigInt(qtyBase)
+    const withoutIgv = !includeIgv && product.tax_affectation === 'gravado'
+    const num = withoutIgv ? lineTotal * 10_000n * 10_000n : lineTotal * 10_000n
+    const den = withoutIgv ? BigInt(qtyBase) * BigInt(10_000 + igvBp) : BigInt(qtyBase)
     const baseUnitCostMicro = Number((2n * num + den) / (2n * den))
     return { lineNo: i + 1, product, unitId: item.unitId, unitFactor: unit.factor, qtyBase, lineTotalCents, baseUnitCostMicro }
   })

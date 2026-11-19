@@ -118,6 +118,7 @@ export async function completeSetup(db: Db, data: SetupData): Promise<{ adminId:
     const defaults: Record<string, unknown> = {
       expiry_alert_days: [30, 60, 90],
       min_expiry_months_purchase: 6,
+      costo_incluye_igv: false,
       'auth.inactivity_minutes': DEFAULT_INACTIVITY_MINUTES,
       'auth.lockout_minutes': DEFAULT_LOCKOUT_MINUTES
     }
