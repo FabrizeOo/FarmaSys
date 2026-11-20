@@ -17,6 +17,8 @@ import { MoneyError } from '@shared/money'
 import { CONFIG_MODE_MINUTES } from '@shared/auth'
 import { getSession, patchSession, type Session } from '../session'
 import { log } from '../logger'
+import { tryGetDb } from '../db/client'
+import { runOp } from '../sync/capture'
 
 export interface HandlerContext {
   session: Session | null
@@ -111,7 +113,18 @@ export async function dispatch(
     if (!parsed.success) {
       throw new AppError('VALIDACION', 'Revise los datos ingresados.', zodToFields(parsed.error))
     }
-    const data = await handler(parsed.data as never, { session, sender })
+    // Cada llamada es una operación de negocio: lo que escriba se publica en el outbox (si la nube está conectada).
+    const db = tryGetDb()
+    const run = () => handler(parsed.data as never, { session, sender })
+    const data = db
+      ? await runOp(
+          db,
+          { opType: typed, authorId: session?.userId ?? null, terminalId: session?.terminalId ?? null },
+          run,
+          // El autor queda fijo durante toda la llamada; solo el ingreso lo conoce al final (la sesión nace dentro).
+          typed === 'auth.login' ? () => getSession()?.userId ?? null : undefined
+        )
+      : await run()
     return { ok: true, data }
   } catch (err) {
     if (err instanceof AppError) return { ok: false, error: err.toPayload() }

@@ -1,0 +1,12 @@
+# Configuración del CLI de Supabase para FarmaSys (despliegue de Edge Functions y migraciones).
+project_id = "farmasys"
+
+[functions.bootstrap]
+# La PC aún no tiene cuenta: la protege el código de un solo uso (secreto BOOTSTRAP_CODE).
+verify_jwt = false
+
+[functions.enroll-terminal]
+verify_jwt = true
+
+[functions.admin-users]
+verify_jwt = true

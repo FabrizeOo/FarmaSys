@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts', 'src/**/*.test.ts'],
     environment: 'node',
-    pool: 'forks'
+    pool: 'forks',
+    // Los tests que siembran 60 días de datos tardan ~1,5 s solos, pero en paralelo con toda la suite pueden pasar de 5 s.
+    testTimeout: 20_000
   }
 })

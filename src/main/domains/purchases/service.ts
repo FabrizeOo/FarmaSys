@@ -3,7 +3,7 @@ import type { Session } from '../../session'
 import { AppError } from '@shared/errors'
 import { PURCHASE_ANNUL_MARK } from '@shared/purchases'
 import { addDays, limaDate } from '@shared/dates'
-import { newId } from '@shared/ids'
+import { newId, naturalId } from '@shared/ids'
 import { splitIgv, type TaxAffectation } from '@shared/tax'
 import {
   PURCHASE_DOC_TYPES,
@@ -125,7 +125,7 @@ export function saveSupplier(db: Db, session: Session, id: string | null, input:
         .prepare(`UPDATE suppliers SET ${Object.keys(fields).map((k) => `${k} = @${k}`).join(', ')}, updated_at = @at WHERE id = @id`)
         .run({ ...fields, at, id })
     } else {
-      supplierId = newId()
+      supplierId = naturalId('supplier', String(fields.ruc))
       sql
         .prepare(
           `INSERT INTO suppliers (id, branch_id, created_at, updated_at, ${Object.keys(fields).join(', ')})

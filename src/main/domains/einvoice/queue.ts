@@ -1,4 +1,5 @@
 import type { Db } from '../../db/client'
+import { runOp } from '../../sync/capture'
 import type { EInvoiceSummary } from '@shared/einvoice'
 import { SimulatedProvider, SunatDirectProvider, type EInvoiceProvider } from './provider'
 
@@ -101,12 +102,14 @@ let running = false
 /** Envío en segundo plano cada 30 s; nunca bloquea la interfaz ni la venta. */
 export function startEInvoiceWorker(getDb: () => Db): void {
   if (timer) return
-  recoverInFlight(getDb())
+  // Escribe fuera de una llamada IPC: operación de sistema explícita (sincronización).
+  const system = { opType: 'sistema.einvoice', authorId: null, terminalId: null }
+  void runOp(getDb(), system, () => recoverInFlight(getDb()))
   const tick = async () => {
     if (running) return
     running = true
     try {
-      await processQueue(getDb())
+      await runOp(getDb(), system, () => processQueue(getDb()))
     } catch {
       // Se reintenta en el siguiente ciclo.
     } finally {

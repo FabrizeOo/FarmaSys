@@ -16,3 +16,9 @@
 - DIGEMID para meses cerrados: no hay historial de activación de productos/empaques; se aproxima con `updated_at` (ver DECISIONES). Si se necesita exactitud, guardar una instantánea mensual inmutable del catálogo de precios.
 - El membrete no lleva logo: la app aún no guarda el logo de la farmacia (asistente de primer arranque). Cuando exista, agregarlo al membrete de Excel y PDF.
 - El menú "Reportes" se muestra con `reportes.ver`; un rol personalizado que solo tenga `reportes.regulatorios` no lo verá (los roles por defecto tienen ambos).
+
+## Fase 10 — Supabase
+- **Riesgo residual aceptado**: quien controla Windows en una PC enrolada puede leer su base local y sus credenciales de máquina, y alterar su propio kardex. El servidor no reejecuta toda la lógica de negocio: valida identidad, sucursal, tablas, seguridad, series, lotes e invariantes de venta.
+- **Costo definitivo en el servidor** (promedio en orden `seq`, stock negativo, ajustes de valoración): no implementado; se mantiene el costo provisional de cada PC. Requiere definir la valorización con sobreventa (revisión Codex).
+- Referencias entre filas de distintas sucursales (p. ej. una venta que apunte a una caja de otra sucursal) no se validan en el servidor (no hay claves foráneas).
+- Ajustes de impresora: se excluyen de la sincronización por clave (`impresora_tickets`); conviene moverlos a `local_meta` en una próxima migración.

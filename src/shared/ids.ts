@@ -49,3 +49,11 @@ export function equivalenceKeyFor(
   const c = normalizeText(concentration).replace(/\s+/g, '')
   return `${d}|${c}|${normalizeText(dosageForm)}`
 }
+
+/**
+ * Id determinístico por clave natural (documento, RUC, nombre de catálogo). Dos PCs que registran el mismo cliente,
+ * proveedor, categoría o laboratorio sin internet obtienen el MISMO id: al sincronizar se unen, no chocan.
+ */
+export function naturalId(kind: 'customer' | 'supplier' | 'categories' | 'laboratories', key: string): string {
+  return uuidv5(`${kind}|${key.normalize('NFKC').trim().toUpperCase()}`, FARMASYS_NAMESPACE)
+}

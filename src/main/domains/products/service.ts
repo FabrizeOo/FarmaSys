@@ -1,7 +1,7 @@
 import type { Db } from '../../db/client'
 import type { Session } from '../../session'
 import { AppError } from '@shared/errors'
-import { equivalenceKeyFor, newId } from '@shared/ids'
+import { equivalenceKeyFor, newId, naturalId } from '@shared/ids'
 import { addDays, limaDate } from '@shared/dates'
 import type {
   CatalogOptions,
@@ -331,7 +331,7 @@ export function findOrCreateNamed(db: Db, table: 'categories' | 'laboratories', 
     if (found.deleted_at) sql.prepare(`UPDATE ${table} SET deleted_at = NULL, updated_at = ?, synced_at = NULL WHERE id = ?`).run(at, found.id)
     return found.id
   }
-  const id = newId()
+  const id = naturalId(table as 'categories' | 'laboratories', clean)
   sql.prepare(`INSERT INTO ${table} (id, branch_id, created_at, updated_at, name) VALUES (?, NULL, ?, ?, ?)`).run(id, at, at, clean)
   return id
 }

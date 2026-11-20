@@ -236,3 +236,33 @@ Revisión de confirmación: sin hallazgos. Total fase 8: 5 hallazgos, 5 corregid
 | 17 | Revisión 8 [P2] | MENOR | Los comprobantes rechazados se contaban como "sin respuesta de SUNAT" | Corregido: indicador aparte "Rechazados por SUNAT" |
 
 Total fase 9: 17 hallazgos, 17 corregidos, 0 justificados. Las últimas rondas solo encontraron detalles importantes o menores, sin críticos. 1226 tests en verde y prueba de humo con los 11 reportes y exportación real a Excel y PDF desde el worker.
+
+## 2026-11-20 · Fase 10, parte 1 (servidor, captura, motor) · Revisión del diseño + 3 revisiones adversariales + tests cruzados
+
+**Reparto:** Claude diseñó (docs/SYNC_FASE10.md) e implementó las migraciones de Supabase, la captura local, el motor y las Edge Functions, y escribió la suite contra Supabase real (tests/cloud, 20 pruebas). Codex revisó el diseño antes de programar, hizo 3 revisiones adversariales de la implementación y escribió 65 tests independientes de captura y descarga.
+
+**Revisión del diseño (12 hallazgos).** Se incorporaron 11 en el diseño v2: guardias por columna; sucursal de filas existentes; lotes con UUID v5 verificado; foto completa de la fila dentro de la transacción; descarga sin omitir filas; alcances de lectura por permiso; series reservadas al enrolar; autoridad de reversión; arranque con código; carga inicial reanudable; firmas no necesarias con cuentas de máquina. **Pospuesto (justificado):** costo definitivo en el servidor con stock negativo (queda el costo provisional; PENDIENTES.md).
+
+| # | Ronda | Severidad | Hallazgo | Estado |
+|---|---|---|---|---|
+| 1 | Impl. 1 [critical] | CRÍTICO (seguridad) | Una PC podía atribuirse a un administrador y cambiar roles con una operación de sesión | Corregido: perfiles, roles y permisos exigen autorización en línea del autor (`privileged_grants`) |
+| 2 | Impl. 1 | CRÍTICO (seguridad) | Operaciones de sesión podían crear administradores o borrar perfiles | Corregido (ver 1 y 15) |
+| 3 | Impl. 1 | IMPORTANTE (permisos) | `sync_pull` entregaba costos, compras y auditoría a cualquier PC | Corregido: alcances por PC definidos al enrolar |
+| 4 | Impl. 1 | IMPORTANTE (datos) | Filas con dependencias pendientes se perdían al avanzar el cursor | Corregido: bandeja `sync_inbox` con reintento |
+| 5 | Impl. 1 | IMPORTANTE | Faltaban tablas en `products.save` y `sales.void` (operaciones legítimas rechazadas) | Corregido; los tests de Codex verifican los flujos reales |
+| 6 | Impl. 1 | IMPORTANTE | El salto de cursores tras la carga inicial omitía correcciones del servidor | Corregido: descarga normal |
+| 7 | Impl. 1 | IMPORTANTE (dinero) | Una descarga antigua hacía retroceder el correlativo local | Corregido: correlativo monotónico |
+| 8 | Impl. 1 | IMPORTANTE | El reclamo de anulación no estaba conectado | Reemplazado por la regla de la #17 |
+| 9 | Impl. 1 | IMPORTANTE (dinero) | Las invariantes de venta se eludían omitiendo filas | Corregido: se validan sobre el estado guardado (líneas = total, pagos ≥ total) |
+| 10 | Impl. 1 | IMPORTANTE (seguridad) | El código de arranque permitía reiniciar credenciales | Corregido: se consulta el estado de la organización antes de tocar Auth |
+| 11 | Impl. 1 | IMPORTANTE | Reintentar el enrolamiento perdía la contraseña | Corregido: enrolamiento idempotente |
+| 12 | Impl. 1 [medium] | MENOR | El autor de una operación podía cambiar a mitad de una llamada | Corregido: autor fijo (solo el ingreso lo fija al final) |
+| 13 | Impl. 2 | IMPORTANTE (seguridad) | Autorizarse uno mismo permitía insertar un perfil administrador vía cambio de PIN | Corregido: cambio de PIN/contraseña solo sobre el propio perfil y esas columnas; guardias `deleted_at` y `role_id` |
+| 14 | Impl. 2 | IMPORTANTE (datos) | La bandeja podía pisar una versión más nueva con una foto vieja | Corregido: `sync_row_versions` |
+| 15 | Impl. 2 | IMPORTANTE (dinero/stock) | La PC emisora sin internet y otra con reclamo podían anular la misma venta | Corregido: con nube, solo la PC emisora anula (cliente y servidor) |
+| 16 | Impl. 2 [medium] | IMPORTANTE | Un enrolamiento rechazado rotaba igual la contraseña | Corregido: validación previa (`admin_enroll_check`) |
+| 17 | Impl. 3 | IMPORTANTE (datos) | El mismo cliente en dos PCs rechazaba la venta completa | Corregido: ids por clave natural y choque de catálogo anotado sin frenar la operación |
+| 18 | Impl. 3 | IMPORTANTE | Restaurar un permiso retirado se descartaba | Corregido: se aplica si es más reciente que el borrado |
+| 19 | Tests de Codex | IMPORTANTE (dinero) | Serie que llega antes que sus ventas dejaba el correlativo bajo | Corregido: recálculo tras cada página |
+
+Total parte 1: 19 hallazgos de implementación, 19 corregidos, 0 justificados (más 12 de diseño: 11 incorporados y 1 pospuesto con justificación). 1298 tests locales, 20 contra Supabase real y prueba de humo en verde.

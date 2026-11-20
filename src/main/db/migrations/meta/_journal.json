@@ -50,6 +50,13 @@
       "when": 1795146569735,
       "tag": "0006_reportes_indices",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795154866280,
+      "tag": "0007_captura_sync",
+      "breakpoints": true
     }
   ]
 }

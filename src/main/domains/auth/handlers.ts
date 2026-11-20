@@ -3,6 +3,7 @@ import type { SessionEndReason } from '@shared/ipc/contract'
 import { getDb, type Db } from '../../db/client'
 import { broadcast, handle, setConfigRenewedHook, setSessionGuard } from '../../ipc/registry'
 import { log } from '../../logger'
+import { runOp } from '../../sync/capture'
 import { writeAudit } from '../../services/audit'
 import { getSession, patchSession, setSession, type Session } from '../../session'
 import { pendingReviews, listApprovers, requestApproval, reviewApproval } from './approvals'
@@ -85,7 +86,10 @@ export function registerAuthHandlers(): void {
   // Revisión periódica para cerrar la sesión aunque nadie toque la app.
   inactivityTimer ??= setInterval(() => {
     const s = getSession()
-    if (s && isSessionExpired(getDb(), s)) endSession(getDb(), 'inactividad')
+    if (s && isSessionExpired(getDb(), s)) {
+      // Escribe auditoría fuera de una llamada IPC: operación de sistema explícita (sincronización).
+      void runOp(getDb(), { opType: 'sistema.sesion', authorId: s.userId, terminalId: s.terminalId }, () => endSession(getDb(), 'inactividad'))
+    }
   }, 30_000)
   inactivityTimer.unref()
 

@@ -3,7 +3,7 @@ import type { Db } from '../../db/client'
 import type { Session } from '../../session'
 import { AppError } from '@shared/errors'
 import { addDays, limaDate } from '@shared/dates'
-import { newId } from '@shared/ids'
+import { newId, naturalId } from '@shared/ids'
 import { canonicalJson } from '@shared/auth'
 import { MoneyError } from '@shared/money'
 import { computeSale, type TaxAffectation } from '@shared/tax'
@@ -261,7 +261,7 @@ export function saveCustomer(db: Db, session: Session, input: CustomerInput, at:
     | undefined
   // Sin clientes.editar no se toca el maestro: solo se enlaza un cliente existente (la venta guarda su propia copia).
   if (!session.permissions.has('clientes.editar')) return existing ? getCustomer(db, existing.id) : null
-  const id = existing?.id ?? newId()
+  const id = existing?.id ?? naturalId('customer', `${input.docType}|${input.docNumber}`)
   if (existing) {
     sql
       .prepare('UPDATE customers SET name = ?, address = ?, phone = ?, email = ?, deleted_at = NULL, updated_at = ? WHERE id = ?')

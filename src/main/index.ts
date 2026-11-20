@@ -5,6 +5,7 @@ import { loadPrefs } from './prefs'
 import { backupsDir, databasePath, migrationsDir } from './paths'
 import { closeDb, openDatabase, setDb } from './db/client'
 import { runMigrations } from './db/migrate'
+import { isCaptureEnabled, loadCaptureState, recoverOrphans } from './sync/capture'
 import { registerIpc } from './ipc/registry'
 import { applySecurityPolicies, isTrustedSender } from './security'
 import { createMainWindow, getMainWindow } from './window'
@@ -73,6 +74,9 @@ async function bootstrap(): Promise<void> {
     setDb(db)
     const result = runMigrations(db, migrationsDir(), (tag) => join(backupsDir(), `${stamp()}-${tag}.db`))
     setSchemaVersion(result.schemaVersion)
+    // Captura de operaciones para la nube: activa solo si esta PC ya está conectada; recupera lo que quedó a medias.
+    loadCaptureState(db)
+    if (isCaptureEnabled(db)) recoverOrphans(db)
     log.info(`Base de datos lista (${result.schemaVersion}); migraciones aplicadas: ${result.applied}`)
 
     // Solo desarrollo/pruebas: cargar datos de prueba automáticamente en una base vacía.

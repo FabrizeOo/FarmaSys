@@ -1,4 +1,5 @@
 import { getDb } from '../../db/client'
+import { ensureReversalAuthority } from '../../sync/runtime'
 import { handle } from '../../ipc/registry'
 import { getSetting, setSetting } from '../../services/settings'
 import { sessionOf, saveWithDialog } from '../products/handlers'
@@ -48,8 +49,10 @@ export function registerSalesHandlers(): void {
     const onlyMine = mine || !s.permissions.has('caja.ver_todas')
     return listSales(getDb(), s.branchId, date, onlyMine ? s.userId : null)
   })
-  handle('sales.void', (input, ctx) => {
+  handle('sales.void', async (input, ctx) => {
     const s = sessionOf(ctx)
+    // Con nube: una venta de otra PC solo se anula en línea, tras reclamarla (antes de tocar SQLite).
+    await ensureReversalAuthority(getDb(), input.saleId, s.terminalId)
     voidSale(getDb(), s, input)
     return getSale(getDb(), s.branchId, input.saleId)
   })
