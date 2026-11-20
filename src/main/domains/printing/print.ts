@@ -1,6 +1,11 @@
 import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { app, BrowserWindow } from 'electron'
+import { AppError } from '@shared/errors'
 
 type PrintFormat = '80mm' | 'A4'
 
@@ -101,6 +106,35 @@ export async function htmlToPdf(html: string, format: PrintFormat): Promise<Buff
     }))
   } catch {
     throw new Error('No se pudo generar el PDF del comprobante. Intente nuevamente.')
+  }
+}
+
+/**
+ * PDF A4 de un reporte: orientación, márgenes y pie de página con numeración ("Página 1 de 3").
+ * El pie es una plantilla HTML de Chromium (clases pageNumber/totalPages); su texto debe venir escapado.
+ */
+export async function reportHtmlToPdf(html: string, opts: { landscape: boolean; footerHtml: string }): Promise<Buffer> {
+  // Un reporte grande supera el límite de 2 MB de las URL data: de Chromium: se carga desde un archivo temporal.
+  const file = join(tmpdir(), `farmasys-reporte-${randomUUID()}.html`)
+  try {
+    await writeFile(file, html, 'utf8')
+    return await withPrintWindow(null, 'A4', async (window) => {
+      await window.loadFile(file)
+      return window.webContents.printToPDF({
+        pageSize: 'A4',
+        landscape: opts.landscape,
+        printBackground: true,
+        displayHeaderFooter: true,
+        headerTemplate: '<span></span>',
+        footerTemplate: opts.footerHtml,
+        // Pulgadas: ~10 mm a los lados, ~16 mm abajo para el pie.
+        margins: { top: 0.4, bottom: 0.62, left: 0.4, right: 0.4 }
+      })
+    })
+  } catch {
+    throw new AppError('REGLA_NEGOCIO', 'No se pudo generar el PDF del reporte. Intente nuevamente o expórtelo a Excel.')
+  } finally {
+    await rm(file, { force: true }).catch(() => undefined)
   }
 }
 

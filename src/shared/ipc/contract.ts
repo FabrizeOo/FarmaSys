@@ -38,6 +38,7 @@ import {
   type CashSessionSummary
 } from '../cash'
 import { dashboardQuerySchema, type DashboardBranch, type DashboardData } from '../dashboard'
+import { reportExportSchema, reportQuerySchema, type ReportCatalogItem, type ReportDoc, type ReportFilterOptions } from '../reports'
 import { sunatConfigInputSchema, type EInvoiceSummary, type SunatConfig } from '../einvoice'
 import {
   cartPreviewInputSchema,
@@ -477,7 +478,13 @@ export const ipcContract = {
 
   // Indicadores (dashboard)
   'dashboard.data': channel<DashboardData>()(dashboardQuerySchema, 'dashboard.ver'),
-  'dashboard.branches': channel<DashboardBranch[]>()(z.undefined(), 'dashboard.ver')
+  'dashboard.branches': channel<DashboardBranch[]>()(z.undefined(), 'dashboard.ver'),
+
+  // Reportes: el permiso de cada reporte (reportes.ver / reportes.regulatorios / compras / inventario) se verifica en el servicio.
+  'reports.catalog': channel<ReportCatalogItem[]>()(z.undefined(), 'session'),
+  'reports.filters': channel<ReportFilterOptions>()(z.undefined(), 'session'),
+  'reports.preview': channel<ReportDoc>()(reportQuerySchema, 'session'),
+  'reports.export': channel<FileSaved>()(reportExportSchema, 'session')
 } as const
 
 export type IpcContract = typeof ipcContract

@@ -1,0 +1,1 @@
+CREATE INDEX `price_history_unit_idx` ON `price_history` (`unit_id`,`changed_at`,`id`);

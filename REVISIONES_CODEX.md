@@ -210,3 +210,29 @@ Total fase 7: 4 hallazgos (1 por tests + 3 por revisión), 4 resueltos, 0 críti
 | 5 | Revisión [P2] | MENOR | "Actualizar" no recalculaba "Hoy/7/30 días" pasada la medianoche | Corregido |
 
 Revisión de confirmación: sin hallazgos. Total fase 8: 5 hallazgos, 5 corregidos, 0 justificados. 1126 tests en verde y prueba de humo con indicadores sobre 60 días de ventas de prueba.
+
+## 2026-11-19 · Fase 9 (reportes) · Tests cruzados + revisión adversarial + 8 revisiones
+
+**Reparto:** Claude implementó los 11 reportes, la plantilla común (Excel y PDF), los canales, el worker y la pantalla. Codex escribió 93 tests independientes (60 de integración + 33 unitarios de Excel y PDF); Claude agregó 10 más para las correcciones.
+
+| # | Origen | Severidad | Hallazgo | Estado |
+|---|---|---|---|---|
+| 1 | Adversarial [medium] + test de Codex | CRÍTICO (dinero) | Ventas por producto y por usuario restaban el costo ya redondeado: la utilidad perdía un céntimo y no cuadraba con el panel | Corregido: un solo redondeo de (venta × 10 000 − costo); tests |
+| 2 | Adversarial [medium] | CRÍTICO (dinero) | Kardex valorizado: el valor de salidas salía de restar importes redondeados y mostraba salidas inexistentes de 1 céntimo | Corregido: conciliación en micro-céntimos exactos; test |
+| 3 | Adversarial [high] | IMPORTANTE | DIGEMID recorría todo el historial de precios por unidad (sin índice) | Corregido: migración 0006 con índice `price_history (unit_id, changed_at, id)` |
+| 4 | Adversarial [high] | IMPORTANTE | Los reportes se construían en el hilo principal (un kardex de 1 M de movimientos lo bloqueaba ~2 s) | Corregido: se construyen en el worker con conexión de solo lectura; la vista previa se recorta allí |
+| 5 | Adversarial [medium] | IMPORTANTE | DIGEMID de meses cerrados usaba el catálogo activo de hoy | Corregido: incluye productos/empaques modificados tras el cierre (sin historial de activación; anotado en PENDIENTES); test |
+| 6 | Revisión 1 [P2] | IMPORTANTE (permisos) | El saldo por pagar se mostraba sin `cuentas_pagar.gestionar` | Corregido; test |
+| 7 | Revisión 1 [P2] | MENOR | Las compras anuladas mostraban el sufijo interno `~anulada-` | Corregido (marca compartida en `shared/purchases.ts`); test |
+| 8 | Revisión 2 [P2] | IMPORTANTE (regulatorio) | Un producto reclasificado dejaba de ser controlado y desaparecía del balance histórico | Corregido: también entra si tiene dispensaciones registradas; test |
+| 9 | Revisión 2 [P2] | IMPORTANTE | Utilidad por usuario sin costos mostraba S/ 0.00 sin aviso | Corregido: en blanco y con nota; test |
+| 10 | Revisión 3 [P2] | IMPORTANTE | DIGEMID tomaba unidades con precio 0 (no se venden) como precio unitario o empaque | Corregido; test |
+| 11 | Revisión 4 [P1] | CRÍTICO (seguridad) | Una exportación lenta se guardaba aunque el usuario hubiera cerrado sesión (o entrado un cajero) | Corregido: se revalida la sesión (mismo usuario, mismo inicio, no vencida) tras el trabajo |
+| 12 | Revisión 4 [P2] | IMPORTANTE | El Excel grande se armaba en el hilo principal (~5 s con 50 000 filas) | Corregido: Excel y HTML del PDF se generan en el worker |
+| 13 | Revisión 5 [P2] | IMPORTANTE (seguridad) | Con el diálogo "Guardar como" abierto, un cierre por inactividad no impedía escribir el archivo | Corregido: revalidación justo antes de escribir |
+| 14 | Revisión 5 [P2] | IMPORTANTE (permisos) | Si cambiaban los permisos (p. ej. `costos.ver`) durante la generación, se entregaba el resultado con costos | Corregido: se exige el mismo conjunto de permisos |
+| 15 | Revisión 6 [P2] | IMPORTANTE | Totales de costo/utilidad desconocidos se mostraban como S/ 0.00 | Corregido: total en blanco e indicador "Sin costos registrados"; test |
+| 16 | Revisión 7 [P2] | IMPORTANTE (regresión de #15) | Indicadores de kardex/vencidos con costos desconocidos rompían la vista previa y la exportación | Corregido: indicador en texto y formateador tolerante; test |
+| 17 | Revisión 8 [P2] | MENOR | Los comprobantes rechazados se contaban como "sin respuesta de SUNAT" | Corregido: indicador aparte "Rechazados por SUNAT" |
+
+Total fase 9: 17 hallazgos, 17 corregidos, 0 justificados. Las últimas rondas solo encontraron detalles importantes o menores, sin críticos. 1226 tests en verde y prueba de humo con los 11 reportes y exportación real a Excel y PDF desde el worker.

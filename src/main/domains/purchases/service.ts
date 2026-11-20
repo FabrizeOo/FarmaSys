@@ -1,6 +1,7 @@
 import type { Db } from '../../db/client'
 import type { Session } from '../../session'
 import { AppError } from '@shared/errors'
+import { PURCHASE_ANNUL_MARK } from '@shared/purchases'
 import { addDays, limaDate } from '@shared/dates'
 import { newId } from '@shared/ids'
 import { splitIgv, type TaxAffectation } from '@shared/tax'
@@ -30,7 +31,7 @@ import { consumeApproval } from '../auth/approvals'
 import { averageCostMicro, ensureLot, postMovement } from '../inventory/ledger'
 import { reindexProduct } from '../products/service'
 
-const ANNUL_MARK = '~anulada-'
+const ANNUL_MARK = PURCHASE_ANNUL_MARK
 
 export function docLabel(type: string, series: string | null, number: string): string {
   const label = PURCHASE_DOC_TYPES[type as PurchaseDocType] ?? type

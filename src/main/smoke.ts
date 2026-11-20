@@ -1,5 +1,6 @@
-import { app, type BrowserWindow } from 'electron'
-import { writeFileSync } from 'node:fs'
+import { app, dialog, type BrowserWindow } from 'electron'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { rucCheckDigit } from '@shared/validators'
 import { log } from './logger'
@@ -20,7 +21,7 @@ export function runSmokeTest(win: BrowserWindow): void {
     log.error(`SMOKE FAIL: ${reason}`)
     app.exit(1)
   }
-  const timer = setTimeout(() => fail('tiempo agotado'), 45_000)
+  const timer = setTimeout(() => fail('tiempo agotado'), 120_000)
   const shotsDir = process.env['FARMASYS_SMOKE_SHOTS']
   const shot = async (name: string) => {
     if (!shotsDir) return
@@ -192,6 +193,38 @@ export function runSmokeTest(win: BrowserWindow): void {
     if (!(await waitFor('[aria-label="Resumen del día"]'))) return fail('demo: el dashboard no se mostró')
     await js('new Promise((r) => setTimeout(r, 500))')
     await shot('demo-13-indicadores')
+    // Fase 9: los 11 reportes con datos de prueba y exportación real a Excel y PDF.
+    const catalog = (await invoke('reports.catalog')) as { ok: boolean; data?: { id: string }[] }
+    if (!catalog.ok || (catalog.data?.length ?? 0) < 11) return fail(`demo: catálogo de reportes ${JSON.stringify(catalog)}`)
+    for (const r of catalog.data!) {
+      const q = { reportId: r.id, from, to: limaToday, branchId: null, userId: null, supplierId: null }
+      const pv = (await invoke('reports.preview', q)) as { ok: boolean; data?: { tables: { rows: unknown[] }[] }; error?: unknown }
+      if (!pv.ok || !pv.data?.tables.length) return fail(`demo: reporte ${r.id} ${JSON.stringify(pv.error)}`)
+    }
+    const badReport = await invoke('reports.preview', { reportId: 'ventas_detalle', from: limaToday, to: from, branchId: null })
+    if (badReport.ok || badReport.error?.code !== 'VALIDACION') return fail('demo: el reporte aceptó un rango invertido')
+    // El diálogo "Guardar como" se responde solo durante la prueba (no se puede pulsar).
+    const exportDir = mkdtempSync(join(tmpdir(), 'farmasys-smoke-rep-'))
+    const realSave = dialog.showSaveDialog
+    let exportIndex = 0
+    dialog.showSaveDialog = (async (...args: unknown[]) => {
+      const opts = args[args.length - 1] as { defaultPath?: string }
+      return { canceled: false, filePath: join(exportDir, `${exportIndex++}-${opts.defaultPath ?? 'reporte'}`) }
+    }) as typeof dialog.showSaveDialog
+    try {
+      for (const [reportId, format, magic] of [['ventas_detalle', 'xlsx', 'PK'], ['registro_ventas', 'pdf', '%PDF'], ['controlados', 'pdf', '%PDF']] as const) {
+        const ex = (await invoke('reports.export', { query: { reportId, from, to: limaToday, branchId: null }, format })) as { ok: boolean; data?: { saved: boolean; path: string | null }; error?: unknown }
+        if (!ex.ok || !ex.data?.saved || !ex.data.path) return fail(`demo: exportar ${reportId} ${format} ${JSON.stringify(ex.error)}`)
+        const head = readFileSync(ex.data.path).subarray(0, magic.length).toString('latin1')
+        if (head !== magic) return fail(`demo: ${reportId}.${format} no es un archivo válido`)
+      }
+    } finally {
+      dialog.showSaveDialog = realSave
+      rmSync(exportDir, { recursive: true, force: true })
+    }
+    await js(`location.hash = '#/reportes'`)
+    if (!(await waitFor('[aria-label="Vista previa"] tbody tr'))) return fail('demo: la vista previa de reportes no se mostró')
+    await shot('demo-14-reportes')
     await js(`location.hash = '#/'`)
     const wipeLocked = await invoke('demo.wipe', { confirmation: 'BORRAR DATOS DE PRUEBA' })
     if (wipeLocked.error?.code !== 'MODO_CONFIGURACION') return fail('demo.wipe funcionó sin PIN')

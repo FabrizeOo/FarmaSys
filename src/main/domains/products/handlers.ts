@@ -25,12 +25,15 @@ export async function saveWithDialog(
   ctx: HandlerContext,
   defaultName: string,
   data: Buffer,
-  filter: { name: string; extensions: string[] } = { name: 'Excel', extensions: ['xlsx'] }
+  filter: { name: string; extensions: string[] } = { name: 'Excel', extensions: ['xlsx'] },
+  /** Se llama tras cerrar el diálogo y antes de escribir (p. ej. revalidar la sesión); si lanza, no se escribe. */
+  beforeWrite?: () => void
 ): Promise<{ saved: boolean; path: string | null }> {
   const win = windowOf(ctx)
   const opts = { defaultPath: defaultName, filters: [filter] }
   const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
   if (res.canceled || !res.filePath) return { saved: false, path: null }
+  beforeWrite?.()
   try {
     await writeFile(res.filePath, data)
   } catch {

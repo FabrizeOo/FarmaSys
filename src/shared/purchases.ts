@@ -213,3 +213,6 @@ export const payablePaymentInputSchema = z.object({
   paidAt: isoDate
 })
 export type PayablePaymentInput = z.infer<typeof payablePaymentInputSchema>
+
+/** Sufijo interno que libera la clave única del documento al anular una compra (no se muestra al usuario). */
+export const PURCHASE_ANNUL_MARK = '~anulada-'

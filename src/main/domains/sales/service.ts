@@ -33,7 +33,7 @@ import {
   type SaleVoidInput
 } from '@shared/sales'
 import { writeAudit } from '../../services/audit'
-import { getSetting } from '../../services/settings'
+import { getSetting, technicalDirectorLabel } from '../../services/settings'
 import { consumeApproval } from '../auth/approvals'
 import { allocateFefo, postMovement, productLots } from '../inventory/ledger'
 
@@ -79,8 +79,7 @@ export function issuerInfo(db: Db, branchId: string): IssuerInfo {
   const b = db.$client.prepare('SELECT address, district, phone, sanitary_authorization FROM branches WHERE id = ?').get(branchId) as
     | { address: string | null; district: string | null; phone: string | null; sanitary_authorization: string | null }
     | undefined
-  const dt = getSetting<{ nombre?: string; cqfp?: string } | string | null>(db, 'director_tecnico', null)
-  const director = typeof dt === 'string' ? dt : dt?.nombre ? `${dt.nombre}${dt.cqfp ? ` (CQFP ${dt.cqfp})` : ''}` : null
+  const director = technicalDirectorLabel(db)
   const fiscal = getSetting<string>(db, 'direccion_fiscal', '')
   return {
     ruc: getSetting<string>(db, 'ruc', ''),

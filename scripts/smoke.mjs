@@ -10,7 +10,7 @@ const run = (dataDir, extra = {}) => {
   const env = { ...process.env, FARMASYS_SMOKE_TEST: '1', FARMASYS_DATA_DIR: dataDir, ELECTRON_RENDERER_URL: '', ...extra }
   // VS Code y otras herramientas definen ELECTRON_RUN_AS_NODE; con ella Electron corre como Node puro.
   delete env.ELECTRON_RUN_AS_NODE
-  return spawnSync(electronPath, ['.'], { env, encoding: 'utf8', timeout: 90_000 })
+  return spawnSync(electronPath, ['.'], { env, encoding: 'utf8', timeout: 150_000 })
 }
 const fresh = () => {
   const d = mkdtempSync(join(tmpdir(), 'farmasys-smoke-'))

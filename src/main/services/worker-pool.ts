@@ -2,6 +2,7 @@ import { Worker } from 'node:worker_threads'
 import workerPath from '../workers/heavy.worker?modulePath'
 import type { JobName, WorkerJobs, WorkerRequest, WorkerResponse } from '../workers/protocol'
 import { log } from '../logger'
+import { AppError, type ErrorCode } from '@shared/errors'
 
 interface Pending {
   resolve: (value: unknown) => void
@@ -24,7 +25,7 @@ class HeavyWorker {
       clearTimeout(p.timer)
       this.pending.delete(msg.id)
       if (msg.ok) p.resolve(msg.output)
-      else p.reject(new Error(msg.error))
+      else p.reject(msg.code ? new AppError(msg.code as ErrorCode, msg.error) : new Error(msg.error))
     })
     worker.on('error', (err) => log.error('Worker con error', err))
     worker.on('exit', (code) => {

@@ -53,3 +53,9 @@ export function setMeta(db: Db, key: string, value: string, at = new Date().toIS
     )
     .run(key, value, at)
 }
+
+/** "Nombre (CQFP 12345)" del Director Técnico configurado, o null. */
+export function technicalDirectorLabel(db: Db): string | null {
+  const dt = getSetting<{ nombre?: string; cqfp?: string } | string | null>(db, 'director_tecnico', null)
+  return typeof dt === 'string' ? dt : dt?.nombre ? `${dt.nombre}${dt.cqfp ? ` (CQFP ${dt.cqfp})` : ''}` : null
+}

@@ -108,5 +108,9 @@ export const priceHistory = sqliteTable(
     reason: text(),
     changedAt: text().notNull()
   },
-  (t) => [index('price_history_product_idx').on(t.productId, t.changedAt)]
+  (t) => [
+    index('price_history_product_idx').on(t.productId, t.changedAt),
+    // Precio vigente a una fecha por unidad (reporte DIGEMID).
+    index('price_history_unit_idx').on(t.unitId, t.changedAt, t.id)
+  ]
 )

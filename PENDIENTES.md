@@ -10,3 +10,9 @@
 ## Fase 8 — Dashboard
 - Valor del inventario a costo: el primer cálculo recorre todo el kardex (costo promedio); con más de ~1 M de movimientos tarda segundos (luego se reutiliza). En la fase de sincronización, mantener un saldo valorizado por producto actualizado en la misma transacción del movimiento, o calcularlo en el worker.
 - El filtro de sucursal solo sirve cuando haya varias sucursales sincronizadas (fase 10); hoy solo el administrador puede elegir otra.
+
+## Fase 9 — Reportes
+- Los reportes se construyen en el worker, pero la exportación completa (2 años, cientos de miles de filas) aún arma todo en memoria antes de escribir el Excel/PDF. Si una farmacia llega a ese volumen, escribir el Excel por lotes (`exceljs` streaming) y limitar el PDF por periodo.
+- DIGEMID para meses cerrados: no hay historial de activación de productos/empaques; se aproxima con `updated_at` (ver DECISIONES). Si se necesita exactitud, guardar una instantánea mensual inmutable del catálogo de precios.
+- El membrete no lleva logo: la app aún no guarda el logo de la farmacia (asistente de primer arranque). Cuando exista, agregarlo al membrete de Excel y PDF.
+- El menú "Reportes" se muestra con `reportes.ver`; un rol personalizado que solo tenga `reportes.regulatorios` no lo verá (los roles por defecto tienen ambos).
