@@ -177,7 +177,15 @@ const configInputs = {
   'users.setPin': { id: 'cashier', pin: PIN },
   'users.unlock': { id: 'cashier' },
   'roles.list': undefined,
-  'roles.update': { id: 'role-cashier', permissions: ['productos.ver'], maxDiscountBp: 500 }
+  'roles.update': { id: 'role-cashier', permissions: ['productos.ver'], maxDiscountBp: 500 },
+  'backup.status': undefined,
+  'backup.now': undefined,
+  'backup.copyTo': undefined,
+  'backup.openFolder': undefined,
+  'cloud.probe': { url: 'https://abcdefgh.supabase.co', publishableKey: 'sb_publishable_xxxxxxxxxxxxxxxxxxxx' },
+  'cloud.connect': {
+    url: 'https://abcdefgh.supabase.co', publishableKey: 'sb_publishable_xxxxxxxxxxxxxxxxxxxx', bootstrapCode: 'codigo-de-arranque-largo', password: PASSWORD
+  }
 } satisfies Partial<{ [C in Channel]: InputOf<C> }>
 
 describe('dispatcher: modo configuración para cada canal CFG', () => {

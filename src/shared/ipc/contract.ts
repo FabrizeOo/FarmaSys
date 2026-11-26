@@ -132,11 +132,31 @@ export interface HealthReport {
   worker: { ok: boolean; roundTripMs: number }
 }
 
-export type SyncState = 'solo_local' | 'sincronizado' | 'pendiente' | 'sin_conexion' | 'sincronizando'
+/** atencion: todo al día, pero hay algo que revisar (cambios rechazados, cuentas por rehacer). */
+export type SyncState = 'solo_local' | 'sincronizado' | 'pendiente' | 'sin_conexion' | 'sincronizando' | 'atencion'
 export interface SyncStatus {
   state: SyncState
   pending: number
   lastSyncAt: string | null
+}
+
+export interface BackupInfo {
+  file: string
+  at: string
+  reason: string
+  reasonLabel: string
+  sizeBytes: number
+}
+
+export interface BackupStatus {
+  folder: string
+  /** Los más recientes primero (hasta 60). */
+  items: BackupInfo[]
+  total: number
+  running: boolean
+  lastError: string | null
+  keepDays: number
+  everyHours: number
 }
 
 export interface DemoStatus {
@@ -172,6 +192,37 @@ export interface SetupStatus {
   needsSetup: boolean
   /** Hay datos de prueba cargados (el login muestra los usuarios demo). */
   demo: boolean
+  /** La PC se estaba uniendo a una farmacia en la nube y se cortó: el asistente ofrece reanudar. */
+  joining?: boolean
+}
+
+export interface CloudStatus {
+  connected: boolean
+  /** Una conexión empezó y se cortó: repetir con los mismos datos la continúa. */
+  resumable: boolean
+  url: string | null
+  terminalName: string | null
+  scopes: string[]
+  sync: SyncStatus
+  pending: number
+  rejected: number
+  inbox: number
+  lastError: string | null
+  /** El usuario conectado validó su ingreso en línea (puede autorizar cambios de seguridad). */
+  onlineUser: boolean
+  pendingAccounts: number
+  /** Usuarios cuyo cambio de contraseña en la nube se perdió (hay que restablecerla). */
+  lostAccounts: string[]
+  accountProblem: string | null
+  stuck: number
+  connecting: boolean
+  progress: { step: string; done: number | null } | null
+}
+
+export interface JoinPreview {
+  branches: { id: string; name: string }[]
+  defaultBranchId: string | null
+  pharmacyName: string | null
 }
 
 export interface Approver {
@@ -302,6 +353,11 @@ export const auditQuerySchema = z.object({
 /** Contenido de una aprobación: solo JSON simple (se sella con hash). */
 const approvalJsonSchema = z.json()
 
+export const cloudProjectSchema = z.object({
+  url: z.string().trim().min(10, 'Pegue la dirección del proyecto').max(200),
+  publishableKey: z.string().trim().min(20, 'Pegue la clave pública').max(500)
+})
+
 // ---------- Canales ----------
 
 export const ipcContract = {
@@ -312,6 +368,12 @@ export const ipcContract = {
   'sync.status': channel<SyncStatus>()(z.undefined(), 'public'),
   'app.relaunch': channel<void>()(z.undefined(), 'public'),
   'demo.status': channel<DemoStatus>()(z.undefined(), 'public'),
+
+  // Respaldos locales
+  'backup.status': channel<BackupStatus>()(z.undefined(), 'respaldos.gestionar', CFG),
+  'backup.now': channel<BackupStatus>()(z.undefined(), 'respaldos.gestionar', CFG),
+  'backup.copyTo': channel<FileSaved>()(z.undefined(), 'respaldos.gestionar', CFG),
+  'backup.openFolder': channel<void>()(z.undefined(), 'respaldos.gestionar', CFG),
   'demo.seed': channel<DemoStatus>()(z.undefined(), 'config.editar', CFG),
   /** Exige escribir la frase de confirmación: es irreversible. */
   'demo.wipe': channel<DemoStatus>()(
@@ -320,7 +382,29 @@ export const ipcContract = {
     CFG
   ),
 
+  // Nube (Supabase)
+  'cloud.status': channel<CloudStatus>()(z.undefined(), 'session'),
+  'cloud.probe': channel<void>()(cloudProjectSchema, 'config.editar', CFG),
+  'cloud.connect': channel<CloudStatus>()(
+    cloudProjectSchema.extend({ bootstrapCode: z.string().trim().min(12, 'El código tiene al menos 12 caracteres').max(200), password: z.string().min(1).max(200) }),
+    'config.editar',
+    CFG
+  ),
+  'cloud.syncNow': channel<CloudStatus>()(z.undefined(), 'session'),
+
   // Primer arranque (solo funcionan mientras no exista ningún usuario)
+  'setup.joinPreview': channel<JoinPreview>()(cloudProjectSchema.extend({ username: usernameSchema, password: z.string().min(1).max(200) }), 'public'),
+  'setup.join': channel<void>()(
+    cloudProjectSchema.extend({
+      username: usernameSchema,
+      password: z.string().min(1).max(200),
+      terminalName: z.string().trim().min(1, 'Ponga un nombre a esta PC').max(40),
+      kind: z.enum(['caja', 'administracion']),
+      branchId: z.string().min(1).max(64).nullable()
+    }),
+    'public'
+  ),
+  'setup.joinProgress': channel<{ step: string; done: number | null } | null>()(z.undefined(), 'public'),
   'setup.status': channel<SetupStatus>()(z.undefined(), 'public'),
   'setup.complete': channel<void>()(setupInputSchema, 'public'),
   'setup.loadDemo': channel<DemoStatus>()(z.undefined(), 'public'),

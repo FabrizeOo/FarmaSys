@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Cloud, CloudOff, HardDrive, RefreshCw, CloudUpload } from 'lucide-react'
+import { AlertTriangle, Cloud, CloudOff, HardDrive, RefreshCw, CloudUpload } from 'lucide-react'
 import type { SyncStatus } from '@shared/ipc/contract'
 import { call, subscribe } from '@/lib/api'
 import { Badge } from '@/components/ui/badge'
@@ -28,6 +28,12 @@ const VIEW: Record<SyncStatus['state'], { label: (s: SyncStatus) => string; vari
     variant: 'warning',
     icon: CloudUpload,
     help: 'Hay cambios por subir. Se enviarán automáticamente.'
+  },
+  atencion: {
+    label: (s) => `Revisar (${s.pending})`,
+    variant: 'warning',
+    icon: AlertTriangle,
+    help: 'Todo está al día, pero hay algo que revisar en Configuración → Nube.'
   },
   sin_conexion: {
     label: (s) => (s.pending > 0 ? `Sin conexión (${s.pending})` : 'Sin conexión'),

@@ -258,6 +258,7 @@ export function runSmokeTest(win: BrowserWindow): void {
 
         if (await js<boolean>('!!document.querySelector(\'[data-screen="setup"]\')')) {
           await shot('01-asistente')
+          if (!(await js<boolean>(`document.body.textContent.includes('Unirse a una farmacia existente')`))) return fail('el asistente no ofrece unirse a una farmacia')
           const base = '2060000001'
           const setup = await invoke('setup.complete', {
             pharmacy: {
@@ -306,6 +307,22 @@ export function runSmokeTest(win: BrowserWindow): void {
         steps.push('modo configuración')
         await js('location.hash = "#/configuracion"')
         await shot('03-configuracion')
+
+        // Respaldo manual verificado y pestañas nuevas (Nube, Respaldos).
+        const backup = (await invoke('backup.now')) as { ok: boolean; data?: { items: unknown[] }; error?: unknown }
+        if (!backup.ok || !backup.data?.items.length) return fail(`backup.now: ${JSON.stringify(backup.error)}`)
+        const cloud = (await invoke('cloud.status')) as { ok: boolean; data?: { connected: boolean } }
+        if (!cloud.ok || cloud.data?.connected !== false) return fail(`cloud.status: ${JSON.stringify(cloud)}`)
+        for (const [label, selector, name] of [
+          ['Nube', '#cloud-url', '03b-config-nube'],
+          ['Respaldos', 'table', '03c-config-respaldos']
+        ] as const) {
+          if (!(await waitFor('[role="tab"]'))) return fail('no cargó la configuración')
+          await js(`[...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})?.click()`)
+          if (!(await waitFor(selector))) return fail(`la pestaña ${label} no se mostró`)
+          await shot(name)
+        }
+        steps.push('respaldo y nube')
 
         const logout = await invoke('auth.logout')
         if (!logout.ok) return fail('logout')

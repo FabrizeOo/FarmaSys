@@ -22,3 +22,8 @@
 - **Costo definitivo en el servidor** (promedio en orden `seq`, stock negativo, ajustes de valoración): no implementado; se mantiene el costo provisional de cada PC. Requiere definir la valorización con sobreventa (revisión Codex).
 - Referencias entre filas de distintas sucursales (p. ej. una venta que apunte a una caja de otra sucursal) no se validan en el servidor (no hay claves foráneas).
 - Ajustes de impresora: se excluyen de la sincronización por clave (`impresora_tickets`); conviene moverlos a `local_meta` en una próxima migración.
+- **Cuentas en la nube pendientes**: la creación de la cuenta de un usuario (con su contraseña) se guarda solo en memoria hasta que su perfil sube; si la app se cierra antes (p. ej. sin internet), el administrador debe restablecer la contraseña de ese usuario desde una PC conectada.
+- **Usuarios previos a la nube**: al conectar, solo el administrador que conecta recibe cuenta en la nube; los demás la obtienen al restablecer o cambiar su contraseña. Conviene un botón "Activar ingreso en otras PCs" por usuario.
+- **Desconectar una PC de la nube** (o cambiar de proyecto) no tiene pantalla todavía: hoy se hace revocando su cuenta de máquina en Supabase (GUIA_SUPABASE.md §9).
+- **Restauración de respaldos** desde la app: fase 12 (los archivos ya se generan y verifican).
+

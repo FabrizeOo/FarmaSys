@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Controller, useForm, type FieldPath } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/stores/session'
+import { JoinWizard } from './JoinWizard'
 
 const formSchema = setupInputSchema
   .extend({ confirm: z.object({ password: z.string(), pin: z.string() }) })
@@ -50,7 +51,7 @@ const STEPS: { title: string; icon: typeof Building2; fields: FieldPath<FormIn>[
   { title: 'Nube', icon: Cloud, fields: [] }
 ]
 
-function Welcome({ onStart }: { onStart: () => void }) {
+function Welcome({ onStart, onJoin }: { onStart: () => void; onJoin: () => void }) {
   const load = useSession((s) => s.load)
   const [busy, setBusy] = useState(false)
   const loadDemo = async () => {
@@ -96,6 +97,17 @@ function Welcome({ onStart }: { onStart: () => void }) {
             Productos, ventas y usuarios ficticios. Se borran después desde Configuración.
           </span>
         </button>
+        <button
+          type="button"
+          onClick={onJoin}
+          className="flex flex-col items-start gap-2 rounded-lg border-2 border-border bg-card p-5 text-left transition-colors hover:bg-muted sm:col-span-2"
+        >
+          <Cloud className="size-7 text-muted-foreground" />
+          <span className="text-lg font-semibold">Unirse a una farmacia existente</span>
+          <span className="text-sm text-muted-foreground">
+            Para agregar esta computadora a una farmacia que ya usa FarmaSys con la nube. Descarga sus productos, usuarios y ventas.
+          </span>
+        </button>
       </div>
     </div>
   )
@@ -104,6 +116,18 @@ function Welcome({ onStart }: { onStart: () => void }) {
 export default function SetupWizard() {
   const load = useSession((s) => s.load)
   const [started, setStarted] = useState(false)
+  const [joining, setJoining] = useState(false)
+  const [resuming, setResuming] = useState(false)
+  useEffect(() => {
+    call('setup.status')
+      .then((st) => {
+        if (st.joining) {
+          setJoining(true)
+          setResuming(true)
+        }
+      })
+      .catch(() => undefined)
+  }, [])
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
   const form = useForm<FormIn, unknown, FormOut>({
@@ -134,10 +158,18 @@ export default function SetupWizard() {
   }
   const reg = (path: FieldPath<FormIn>) => ({ id: path, 'aria-invalid': err(path) ? true : undefined, ...register(path) })
 
+  if (joining) {
+    return (
+      <Shell>
+        <JoinWizard onBack={() => setJoining(false)} resuming={resuming} />
+      </Shell>
+    )
+  }
+
   if (!started) {
     return (
       <Shell>
-        <Welcome onStart={() => setStarted(true)} />
+        <Welcome onStart={() => setStarted(true)} onJoin={() => setJoining(true)} />
       </Shell>
     )
   }
@@ -296,7 +328,7 @@ export default function SetupWizard() {
               <div>
                 <p className="text-lg font-semibold">Solo esta computadora</p>
                 <p className="text-sm text-muted-foreground">
-                  Todo funciona sin internet y los datos quedan en esta PC, con respaldos automáticos diarios.
+                  Todo funciona sin internet y los datos quedan en esta PC, con respaldos automáticos varias veces al día.
                 </p>
               </div>
             </div>

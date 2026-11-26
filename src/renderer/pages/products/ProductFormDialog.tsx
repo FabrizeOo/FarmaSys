@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PHARMACY_UNITS } from '@shared/units'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
@@ -284,14 +285,15 @@ export function ProductFormDialog({
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              La unidad con factor 1 es la mínima (tableta, ml, sobre). Ej.: blíster = 10, caja = 100.
+              La unidad con factor 1 es la mínima (tableta, ml, sobre). Ej.: blíster = 10, caja = 100. Haga clic en el nombre para ver la lista de unidades.
               {!canPrices && ' Su usuario no puede cambiar precios.'}
             </p>
+            <UnitSuggestions />
             <div className="grid gap-2">
               {units.fields.map((f, i) => (
                 <div key={f.id} className="grid grid-cols-[1fr_6rem_8rem_auto_auto] items-start gap-2">
                   <div>
-                    <Input aria-label={`Nombre de la unidad ${i + 1}`} placeholder="Nombre (caja)" {...register(`units.${i}.name`)} aria-invalid={!!e.units?.[i]?.name} />
+                    <Input aria-label={`Nombre de la unidad ${i + 1}`} placeholder={i === 0 ? 'Elija o escriba (tableta)' : 'Elija o escriba (caja)'} list={i === 0 ? 'pf-units-base' : 'pf-units'} autoComplete="off" {...register(`units.${i}.name`)} aria-invalid={!!e.units?.[i]?.name} />
                     {e.units?.[i]?.name && <p className="text-xs text-destructive">{e.units[i]?.name?.message}</p>}
                   </div>
                   <div>
@@ -385,5 +387,22 @@ export function ProductFormDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Sugerencias de unidades de farmacia: la primera fila (unidad mínima) muestra primero las unidades base. */
+function UnitSuggestions() {
+  const base = PHARMACY_UNITS.filter((u) => u.base)
+  const rest = PHARMACY_UNITS.filter((u) => !u.base)
+  const label = (u: (typeof PHARMACY_UNITS)[number]) => (u.hint ? `${u.group} · ${u.hint}` : u.group)
+  return (
+    <>
+      <datalist id="pf-units-base">
+        {[...base, ...rest].map((u) => <option key={u.name} value={u.name} label={label(u)} />)}
+      </datalist>
+      <datalist id="pf-units">
+        {[...rest, ...base].map((u) => <option key={u.name} value={u.name} label={label(u)} />)}
+      </datalist>
+    </>
   )
 }

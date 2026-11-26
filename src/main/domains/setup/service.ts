@@ -5,12 +5,38 @@ import type { SetupData } from '@shared/setup'
 import type { Db } from '../../db/client'
 import { writeAudit } from '../../services/audit'
 import { getInstallation, hardwareFingerprint } from '../../services/installation'
-import { getSetting, setMeta, setSetting } from '../../services/settings'
+import { getMeta, getSetting, setMeta, setSetting } from '../../services/settings'
 import { hashSecret } from '../auth/passwords'
 import { assertAdminRemains, ensureAdminCore, ensureDefaultRoles, LOCAL_ONLY_VALID_UNTIL } from '../users/service'
 
 /** La instalación necesita el asistente mientras no exista ningún usuario activo. */
+let setupBusy = false
+
+/**
+ * Un solo proceso de instalación a la vez (configurar, cargar datos de prueba o unirse a la nube): si dos ventanas o
+ * clics llegan juntos, uno de ellos se rechaza antes de escribir nada (no se mezclan dos instalaciones).
+ */
+export async function withSetupLock<T>(fn: () => Promise<T> | T): Promise<T> {
+  if (setupBusy) throw new AppError('CONFLICTO', 'Ya se está configurando esta PC. Espere a que termine.')
+  setupBusy = true
+  try {
+    return await fn()
+  } finally {
+    setupBusy = false
+  }
+}
+
+/** Un intento de unirse a la nube abandonado ANTES de descargar datos: se descarta para configurar la PC sola. */
+export function discardAbandonedJoin(db: Db): void {
+  if (getMeta(db, 'nube.estado') !== 'enrolando') return
+  db.$client
+    .prepare("DELETE FROM local_meta WHERE key IN ('nube.estado', 'nube.url', 'terminal_id', 'branch_id', 'cloud_mode')")
+    .run()
+}
+
 export function needsSetup(db: Db): boolean {
+  // Una PC que se está uniendo a la nube y se cortó a mitad de la descarga sigue en el asistente (para reanudar).
+  if (getMeta(db, 'nube.estado') === 'descargando') return true
   const row = db.$client.prepare('SELECT COUNT(*) AS n FROM profiles WHERE deleted_at IS NULL AND active = 1').get() as { n: number }
   return row.n === 0
 }

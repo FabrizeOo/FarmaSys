@@ -129,3 +129,22 @@ Formato: fecha — decisión — motivo.
 - 2026-11-20 — **Cambiar el propio PIN o contraseña** solo actualiza el perfil existente del autor y solo esas columnas (servidor).
 - 2026-11-20 — **Herramientas**: Supabase CLI (`npx supabase db push --remote …`, sin Docker) para migraciones; `npm run test:cloud` prueba contra el proyecto de pruebas con credenciales en `%USERPROFILE%\.farmasys-dev\supabase.env` (fuera del repositorio).
 - 2026-11-20 — Límite de tiempo por test subido a 20 s: los tests que siembran 60 días de datos tardan ~1,5 s solos, pero pasaban de 5 s en paralelo con toda la suite.
+
+## Fase 10 — parte 2 (conexión, PC nueva, ingreso en línea) · 2026-11-26
+- **Conectar la primera PC** (Configuración → Nube, solo administrador en modo configuración): dirección, clave pública, código de arranque y la contraseña del administrador, que se verifica primero en la PC y pasa a ser su contraseña en la nube. Las credenciales de la cuenta de máquina se guardan cifradas con safeStorage (`secreto.nube.config`, nunca se sincronizan). El estado (`nube.estado`: importando → conectada) permite reanudar si se corta.
+- **Unirse a una farmacia existente** (asistente de primer arranque): un administrador autoriza la PC con su usuario de la nube y elige "PC de caja" (solo datos generales) o "PC de administración" (todo). Si la descarga se corta, el asistente vuelve a abrirse en ese paso para reanudar (`nube.estado = descargando`).
+- **Ingreso en línea**: si el usuario no tiene una credencial local vigente en esta PC (PC nueva o venció el plazo), se valida en la nube y se guarda el hash local para ingresar sin internet durante 30 días (ajuste `auth.offline_dias`). Si ya la tiene, el ingreso es local e inmediato y la validación en línea corre en segundo plano (renueva el plazo y habilita las autorizaciones de seguridad). Sin internet y sin credencial local: mensaje claro, no se puede ingresar.
+- **Cuentas en la nube de los usuarios**: se crean o actualizan al crear un usuario, restablecer su contraseña o cambiar la propia en una PC conectada, con la sesión en línea del administrador (Edge Function `admin-users`). Los usuarios que ya existían al conectar la nube necesitan que el administrador les restablezca la contraseña una vez (o que la cambien ellos) para poder ingresar en otras PCs.
+- **Sincronización en segundo plano**: un ciclo cada 15 s (sube lo pendiente), descarga cada 60 s o al instante con Realtime, espera creciente de hasta 10 min sin internet. La PC solo pide los alcances que le autorizaron al enrolarla y que el usuario actual puede ver (una PC de administración usada por un cajero no baja costos).
+- **Indicador de la barra superior**: Solo esta PC / Sincronizado / Pendiente (N) / Sin conexión, alimentado por el motor.
+
+## Unidades de medida · 2026-11-26
+- Catálogo de 56 unidades de venta habituales en farmacias del Perú (sólidos orales, líquidos e inyectables, uso tópico, empaques y medidas), tomadas de las presentaciones de DIGEMID y de las listas de droguerías. Es una **sugerencia**: el nombre sigue siendo texto libre (se puede usar una unidad que no esté).
+- Se normaliza al guardar ("BLISTER" → "blíster") y se comparan sin tildes ni mayúsculas. Los productos antiguos con dos unidades homónimas ("Blister" activa y "blíster" desactivada) conservan su nombre anterior y los códigos de barras apuntan a la activa.
+
+## Respaldos locales automáticos · 2026-11-26
+- Calendario en hora de Lima: al iniciar el día (primer momento con la app abierta), a las 12:00, a las 18:00, cada 5 horas mientras la app esté abierta y al cerrar caja. Si se abre tarde, se hace **un** respaldo, no uno por cada horario perdido.
+- Copia con `VACUUM INTO` desde una conexión de solo lectura en el worker (no congela la venta), verificada con `quick_check` y renombrada al final (un corte no deja un respaldo a medias con nombre válido). Si llega un cierre de caja mientras se copia, se hace otra copia después. Al cerrar la app se espera la copia en curso (máx. 90 s).
+- Retención: respaldos automáticos de los últimos 30 días (siempre los 10 más recientes). Los manuales ("Respaldar ahora") y los de migración no se borran solos.
+- Configuración → Respaldos exige modo configuración (CLAUDE.md §12): "Respaldar ahora", "Copiar a USB u otra carpeta" (rechaza la carpeta de datos del sistema y revalida la sesión tras el diálogo) y "Abrir carpeta". La restauración guiada queda para la fase 12.
+

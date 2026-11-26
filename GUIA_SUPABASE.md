@@ -68,9 +68,10 @@ En la PC principal, como administrador: **Configuración → Nube → Conectar a
 
 1. URL del proyecto y clave pública.
 2. El **código de arranque** del paso 4.
-3. Su contraseña de administrador.
+3. Su contraseña de administrador (la misma con la que ingresa; será también su contraseña para entrar desde otras PCs).
 
 La app crea la organización, enrola esta PC y sube toda su información (puede tardar unos minutos la primera vez).
+Si se corta, vuelva a presionar "Conectar" con los mismos datos: continúa donde quedó.
 Al terminar, el código ya no sirve para nada más: **bórrelo o cámbielo** en los secretos.
 
 ## 6. Agregar otra PC
@@ -81,6 +82,11 @@ usuario **administrador**. El administrador elige qué puede descargar esa PC:
 - **PC de administración**: todo.
 
 La nueva PC recibe sus propias series de comprobantes (B002, F002…) y descarga los datos de la farmacia.
+
+**Usuarios en la PC nueva**: la primera vez que alguien ingresa en una PC, necesita internet (su contraseña se valida en
+la nube). Después puede ingresar sin internet durante 30 días. Los usuarios que existían antes de conectar la nube
+necesitan que el administrador les **restablezca la contraseña** una vez desde una PC conectada (Configuración →
+Usuarios); los usuarios nuevos quedan listos solos.
 
 ## 7. Pruebas automáticas contra la nube (técnico)
 

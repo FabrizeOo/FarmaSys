@@ -6,6 +6,7 @@ import { log } from '../../logger'
 import { runOp } from '../../sync/capture'
 import { writeAudit } from '../../services/audit'
 import { getSession, patchSession, setSession, type Session } from '../../session'
+import { cloudBeforeLogin, cloudOnLogout, cloudOwnPasswordChanged, cloudRetryLogin, setSecurityChangedHook } from '../cloud/handlers'
 import { pendingReviews, listApprovers, requestApproval, reviewApproval } from './approvals'
 import {
   changeOwnPassword,
@@ -27,6 +28,7 @@ export function endSession(db: Db, reason: SessionEndReason): void {
   const session = getSession()
   if (!session) return
   setSession(null)
+  cloudOnLogout()
   try {
     // La cuenta pudo dejar de existir (borrado de datos de prueba): sin ella, se audita sin usuario.
     const exists = db.$client.prepare('SELECT 1 FROM profiles WHERE id = ?').get(session.userId) !== undefined
@@ -82,6 +84,8 @@ export function registerAuthHandlers(): void {
 
   // La interfaz debe conocer el nuevo vencimiento del modo configuración (no bloquear formularios abiertos).
   setConfigRenewedHook(() => publish(getDb()))
+  // Con nube: si desde otra PC desactivan al usuario o le cambian el rol, la sesión abierta se actualiza o se cierra.
+  setSecurityChangedHook(() => reloadCurrentSession(getDb()))
 
   // Revisión periódica para cerrar la sesión aunque nadie toque la app.
   inactivityTimer ??= setInterval(() => {
@@ -108,8 +112,23 @@ export function registerAuthHandlers(): void {
     const db = getDb()
     const previous = getSession()
     if (previous) endSession(db, 'logout')
-    const session = await login(db, username, password)
+    // Con nube: valida en línea si hace falta (PC nueva, plazo sin internet vencido) y guarda el ingreso local.
+    const afterLogin = await cloudBeforeLogin(db, username, password)
+    let session: Session
+    try {
+      try {
+        session = await login(db, username, password)
+      } catch (err) {
+        // Con nube: quizás cambió su contraseña en otra PC. Si la nube la acepta, se guarda y se reintenta.
+        if (!(err instanceof AppError && err.code === 'CREDENCIALES') || !(await cloudRetryLogin(db, username, password))) throw err
+        session = await login(db, username, password)
+      }
+    } catch (err) {
+      afterLogin(null)
+      throw err
+    }
     setSession(session)
+    afterLogin(session.userId)
     publish(db)
     return toPublicSession(session, db)
   })
@@ -125,6 +144,8 @@ export function registerAuthHandlers(): void {
     const db = getDb()
     const s = requireSession(ctx.session)
     await endIfLocked(db, () => changeOwnPassword(db, s, current, next))
+    const me = db.$client.prepare('SELECT username FROM profiles WHERE id = ?').get(s.userId) as { username: string } | undefined
+    if (me) cloudOwnPasswordChanged(s.userId, me.username, current, next)
     patchSession(s.userId, { mustChangePassword: false })
     publish(db)
     return toPublicSession(requireSession(getSession()), db)

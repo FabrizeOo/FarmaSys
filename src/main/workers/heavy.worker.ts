@@ -5,6 +5,7 @@ import { openDatabase } from '../db/client'
 import { buildReportCore, previewOf } from '../domains/reports/core'
 import { buildReportWorkbook } from '../domains/reports/excel'
 import { renderReportHtml, reportFooterHtml } from '../domains/reports/pdf'
+import { copyDatabase, createBackup, isLiveDatabasePath } from '../services/backup'
 import type { JobName, WorkerJobs, WorkerRequest, WorkerResponse } from './protocol'
 
 /**
@@ -25,6 +26,11 @@ const jobs: { [J in JobName]: JobFn<J> } = {
     } finally {
       db.close()
     }
+  },
+  'db.backup': ({ dbFile, dir, reason, now }) => createBackup(dbFile, dir, reason, now),
+  'db.copyTo': ({ dbFile, target }) => {
+    if (isLiveDatabasePath(target, dbFile)) throw new Error('El destino es la base de datos en uso')
+    return copyDatabase(dbFile, target)
   },
   'report.build': ({ dbFile, viewer, query, now, previewRows }) => {
     const db = openDatabase(dbFile, { readonly: true })

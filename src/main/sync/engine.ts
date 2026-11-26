@@ -68,7 +68,7 @@ export class SyncEngine {
   async close(): Promise<void> {
     if (this.channel) await this.client?.removeChannel(this.channel)
     this.channel = null
-    if (this.client && this.signedIn) await this.client.auth.signOut().catch(() => undefined)
+    if (this.client && this.signedIn) await this.client.auth.signOut({ scope: 'local' }).catch(() => undefined)
     this.signedIn = false
     this.client = null
   }
@@ -221,6 +221,10 @@ export class SyncEngine {
     }
     applied += this.retryInbox(touched)
     if (touched.products.size > 0) this.onProductsChanged?.([...touched.products])
+    if (this.securityTouched) {
+      this.securityTouched = false
+      this.onSecurityChanged?.()
+    }
     return applied
   }
 
@@ -280,6 +284,7 @@ export class SyncEngine {
       touched.lots.set(`${d.branch_id}|${d.lot_id}`, { branch: d.branch_id, lot: d.lot_id, product: d.product_id })
     }
     if (r.tbl === 'sales' || r.tbl === 'document_series') touched.series.add(String((r.data as { series: string }).series))
+    if (r.tbl === 'profiles' || r.tbl === 'roles' || r.tbl === 'role_permissions') this.securityTouched = true
     if (r.tbl === 'products' || r.tbl === 'product_barcodes') {
       touched.products.add(r.tbl === 'product_barcodes' ? String((r.data as { product_id: string }).product_id) : r.row_id)
     }
@@ -287,6 +292,10 @@ export class SyncEngine {
 
   /** Para reindexar la búsqueda de productos (lo conecta el proceso main). */
   onProductsChanged?: (ids: string[]) => void
+
+  /** Llegaron usuarios, roles o permisos: la sesión abierta debe refrescarse (o cerrarse si la desactivaron). */
+  onSecurityChanged?: () => void
+  private securityTouched = false
 
   /** Escribe una fila descargada: solo inserción → se ignora si ya existe; mutable → upsert completo. */
   private writeLocal(table: SyncTable, input: Record<string, unknown>): void {

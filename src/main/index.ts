@@ -24,6 +24,8 @@ import { registerEInvoiceHandlers } from './domains/einvoice/handlers'
 import { registerCashHandlers } from './domains/cash/handlers'
 import { registerDashboardHandlers } from './domains/dashboard/handlers'
 import { registerReportHandlers } from './domains/reports/handlers'
+import { registerCloudHandlers, startCloudIfConfigured, stopCloud } from './domains/cloud/handlers'
+import { backupInProgress, registerBackupHandlers, startBackupScheduler, waitForBackups } from './domains/backup/handlers'
 import { runSmokeTest } from './smoke'
 
 app.setAppUserModelId('pe.farmasys.app')
@@ -56,7 +58,16 @@ if (!app.requestSingleInstanceLock()) {
     app.quit()
   })
 
-  app.on('will-quit', () => {
+  let quitting = false
+  app.on('will-quit', (event) => {
+    // Un respaldo en curso (p. ej. el del cierre de caja) termina antes de cerrar: si no, quedaría a medias.
+    if (!quitting && backupInProgress()) {
+      event.preventDefault()
+      quitting = true
+      void waitForBackups().finally(() => app.quit())
+      return
+    }
+    void stopCloud()
     void heavyWorker.terminate()
     closeDb()
   })
@@ -98,9 +109,15 @@ async function bootstrap(): Promise<void> {
     registerCashHandlers()
     registerDashboardHandlers()
     registerReportHandlers()
+    registerBackupHandlers()
+    registerCloudHandlers()
     registerIpc(isTrustedSender)
     const win = createMainWindow()
     if (SMOKE_TEST) runSmokeTest(win)
+    else {
+      startBackupScheduler()
+      startCloudIfConfigured(db)
+    }
   } catch (err) {
     log.error('Error al iniciar', err)
     dialog.showErrorBox(

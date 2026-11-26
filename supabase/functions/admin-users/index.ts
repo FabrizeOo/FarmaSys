@@ -4,12 +4,14 @@
 //  - account: crea o actualiza la cuenta de Auth de un perfil (correo sintético usuario@farmasys.invalid).
 //    Un usuario puede cambiar su propia contraseña; para otros perfiles hace falta usuarios.gestionar.
 //  - disable: bloquea la cuenta de Auth de un perfil desactivado.
+//  - enable: la desbloquea cuando el perfil se reactiva (debe estar activo en la nube).
 import { admin, caller, fail, json, personEmail, upsertUser } from '../_shared/common.ts'
 
 type Body =
   | { action: 'grant'; op_ids: string[] }
   | { action: 'account'; profile_id: string; username: string; password: string }
   | { action: 'disable'; profile_id: string }
+  | { action: 'enable'; profile_id: string }
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return fail('Método no permitido', 405)
@@ -48,6 +50,17 @@ Deno.serve(async (req) => {
         if (error) return fail(error.message, 409)
       }
       return json({ disabled: true })
+    }
+
+    if (b.action === 'enable') {
+      if (!manage) return fail('Sin permiso', 403)
+      const { data: p } = await sb.from('profiles').select('auth_user_id, active, deleted_at').eq('id', b.profile_id).maybeSingle()
+      if (!p || p.deleted_at || !p.active) return fail('El perfil no está activo en la nube (sincronice primero)', 409)
+      if (p.auth_user_id) {
+        const { error } = await sb.auth.admin.updateUserById(String(p.auth_user_id), { ban_duration: 'none' })
+        if (error) return fail(error.message, 409)
+      }
+      return json({ enabled: true })
     }
 
     return fail('Acción desconocida')

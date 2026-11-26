@@ -266,3 +266,50 @@ Total fase 9: 17 hallazgos, 17 corregidos, 0 justificados. Las últimas rondas s
 | 19 | Tests de Codex | IMPORTANTE (dinero) | Serie que llega antes que sus ventas dejaba el correlativo bajo | Corregido: recálculo tras cada página |
 
 Total parte 1: 19 hallazgos de implementación, 19 corregidos, 0 justificados (más 12 de diseño: 11 incorporados y 1 pospuesto con justificación). 1298 tests locales, 20 contra Supabase real y prueba de humo en verde.
+
+## 2026-11-26 · Fase 10, parte 2 (conexión, PC nueva, ingreso en línea) + unidades + respaldos automáticos
+
+**Reparto:** Claude implementó la conexión de la primera PC, la unión de PCs nuevas, el ingreso en línea, el motor en segundo plano, las pantallas (Nube, Respaldos, asistente), el catálogo de unidades y los respaldos automáticos, y escribió las pruebas contra Supabase real con las Edge Functions desplegadas (9 escenarios). Codex hizo 3 revisiones adversariales y escribió 28 tests independientes de las correcciones de respaldos y unidades.
+
+**Revisión 1 — respaldos y unidades (9 hallazgos, 9 corregidos)**
+
+| # | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| 1 | CRÍTICO (datos) | "Copiar a USB" permitía elegir la base viva como destino | Corregido: se rechaza la carpeta de datos (y subcarpetas, encontrado por los tests de Codex) en el main y en el worker |
+| 2 | IMPORTANTE | Un cierre de caja durante otra copia reutilizaba una foto anterior al cierre | Corregido: se encola otra copia al terminar |
+| 3 | IMPORTANTE | Cerrar la app tras cerrar caja cancelaba el respaldo | Corregido: la salida espera la copia (máx. 90 s) |
+| 4 | IMPORTANTE | Un respaldo fechado en el futuro provocaba respaldos cada minuto | Corregido: no cuenta para el calendario |
+| 5 | IMPORTANTE | Unidades homónimas heredadas ("Blister"/"blíster") bloqueaban la edición | Corregido; los tests de Codex hallaron además que el código de barras podía apuntar a la desactivada (corregido) |
+| 6 | IMPORTANTE | La retención borraba respaldos manuales y temporales ajenos | Corregido |
+| 7 | IMPORTANTE | Respaldos sin PIN de configuración (CLAUDE.md §12) | Corregido: canales con modo configuración |
+| 8 | IMPORTANTE | La copia continuaba aunque la sesión venciera durante el diálogo | Corregido: revalidación tras el diálogo |
+| 9 | IMPORTANTE | Un error al preparar la carpeta hacía fallar el cierre de caja | Corregido: el respaldo nunca lanza |
+
+**Revisión 2 — nube (interrumpida por el filtro de Codex, 3 hallazgos parciales, 3 corregidos):** índice de búsqueda vacío tras unirse; reanudación con otro proyecto; la validación en segundo plano podía pisar una contraseña recién cambiada.
+
+**Revisión 3 — nube (15 hallazgos, 15 corregidos)**
+
+| # | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| 1 | CRÍTICO | Credenciales "solo local" (año 9999) seguían sin vencer con nube | Corregido: el ingreso en línea fija el plazo de la nube; usuarios nuevos con nube vencen a los 30 días. Los usuarios previos sin cuenta en la nube conservan su acceso en la PC original hasta validar en línea (justificado: si no, quedarían bloqueados en su propia PC) |
+| 2 | CRÍTICO | Desactivar o cambiar permisos en otra PC no afectaba la sesión abierta | Corregido: la descarga de usuarios/roles refresca o cierra la sesión |
+| 3 | CRÍTICO | Dos canales de primer arranque simultáneos podían mezclar instalaciones | Corregido: candado común y revalidación |
+| 4 | IMPORTANTE | La validación en línea saltaba el bloqueo por 5 intentos | Corregido |
+| 5 | IMPORTANTE | Contraseña cambiada en otra PC no servía en esta | Corregido: reintento en línea |
+| 6 | IMPORTANTE | Cambio de contraseña sin internet quedaba sin llegar a la nube | Corregido: se entra con la anterior y se fija la nueva |
+| 7 | IMPORTANTE | Cambios de cuentas perdidos al cerrar la app, sin aviso | Corregido: marca durable sin contraseña y aviso en pantalla |
+| 8 | IMPORTANTE | Tareas encoladas durante un envío se perdían | Corregido |
+| 9 | IMPORTANTE | Reactivar un usuario no desbloqueaba su ingreso en la nube | Corregido: acción `enable` en admin-users (desplegada) |
+| 10 | IMPORTANTE | Reintentar un enrolamiento sin respuesta creaba otra PC | Corregido: identidad guardada antes de llamar |
+| 11 | IMPORTANTE | Unirse a otra sucursal dejaba el asistente incompleto | Corregido: el administrador de una sucursal enrola solo en la suya |
+| 12 | IMPORTANTE | La descarga inicial ignoraba los permisos del administrador | Corregido |
+| 13 | IMPORTANTE | Clientes de Supabase colgados tras errores o tiempos agotados | Corregido |
+| 14 | IMPORTANTE | "Sincronizado" con cambios rechazados o cuentas por rehacer | Corregido: estado "Revisar (N)" |
+| 15 | MENOR | Mensajes técnicos crudos y timeout confundido con clave incorrecta | Corregido |
+
+**Encontrado por las pruebas reales:** cerrar sesión en la nube (`signOut`) cerraba la sesión de esa persona en TODAS las PCs (p. ej. unir una PC nueva quitaba al administrador su autorización en la PC principal). Corregido con alcance local.
+
+**Verificación de las correcciones (Codex):** 10 de 15 confirmadas a la primera. Ajustadas después: cambios consecutivos de la propia contraseña sin internet (se conserva la que conoce la nube), sucursal revalidada al reanudar y también exigida en la Edge Function `enroll-terminal` (redesplegada), sesiones en línea cerradas en todos los caminos de error y errores remotos desconocidos reemplazados por un mensaje genérico.
+**Justificado (desacuerdo, 2.ª ronda → decide el usuario):** al conectar la nube, las credenciales de los usuarios que ya existían en la PC principal NO se limitan a 30 días. Codex propone limitarlas; Claude no lo hace porque esos usuarios aún no tienen cuenta en la nube y quedarían bloqueados en su propia PC al mes, sin forma de revalidar hasta que el administrador les restablezca la contraseña. Vencen en cuanto ingresan una vez con internet o se les restablece la contraseña.
+
+Total parte 2: 9 + 3 + 15 hallazgos (27), 26 corregidos, 1 justificado; además 1 bug encontrado por las pruebas reales (signOut global) y 2 por los tests de Codex. 1363 tests locales, 29 contra Supabase real y prueba de humo en verde.

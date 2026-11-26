@@ -6,9 +6,19 @@ import type { Db } from '../../db/client'
 import { writeAudit } from '../../services/audit'
 import type { Session } from '../../session'
 import { hashSecret } from '../auth/passwords'
+import { getMeta, getSetting } from '../../services/settings'
 
 /** Vigencia de la credencial local en modo una sola PC (no hay servidor que la revalide). */
 export const LOCAL_ONLY_VALID_UNTIL = '9999-12-31T23:59:59.999Z'
+
+/**
+ * Vigencia del ingreso sin internet para una credencial creada en esta PC: sin nube no vence; con nube vence en
+ * `auth.offline_dias` (30 por defecto) y se renueva en cada ingreso con internet.
+ */
+export function newCredentialValidUntil(db: Db, now = Date.now()): string {
+  if (getMeta(db, 'cloud_mode') !== '1') return LOCAL_ONLY_VALID_UNTIL
+  return new Date(now + getSetting<number>(db, 'auth.offline_dias', 30) * 86_400_000).toISOString()
+}
 
 const DEFAULT_DISCOUNT_BP: Record<string, number> = { admin: 10_000, quimico: 2_000, cajero: 500, almacenero: 0 }
 
@@ -169,7 +179,7 @@ export async function createUser(db: Db, session: Session, input: CreateUserInpu
         `INSERT INTO local_credentials (profile_id, password_hash, permissions_snapshot, role_key, valid_until, failed_attempts, updated_at)
          VALUES (?, ?, '[]', ?, ?, 0, ?)`
       )
-      .run(id, passwordHash, role.key, LOCAL_ONLY_VALID_UNTIL, at)
+      .run(id, passwordHash, role.key, newCredentialValidUntil(db), at)
     writeAudit(db, {
       userId: session.userId,
       action: 'usuario.crear',
@@ -223,8 +233,8 @@ export async function resetUserPassword(db: Db, session: Session, id: string, pa
   const sql = db.$client
   sql.transaction(() => {
     const updated = sql
-      .prepare('UPDATE local_credentials SET password_hash = ?, failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE profile_id = ?')
-      .run(hashed, at, id)
+      .prepare('UPDATE local_credentials SET password_hash = ?, failed_attempts = 0, locked_until = NULL, valid_until = MIN(valid_until, ?), updated_at = ? WHERE profile_id = ?')
+      .run(hashed, newCredentialValidUntil(db), at, id)
     if (updated.changes === 0) {
       const role = sql.prepare('SELECT key FROM roles WHERE id = ?').get(user.role_id) as { key: string }
       sql
@@ -232,7 +242,7 @@ export async function resetUserPassword(db: Db, session: Session, id: string, pa
           `INSERT INTO local_credentials (profile_id, password_hash, permissions_snapshot, role_key, valid_until, failed_attempts, updated_at)
            VALUES (?, ?, '[]', ?, ?, 0, ?)`
         )
-        .run(id, hashed, role.key, LOCAL_ONLY_VALID_UNTIL, at)
+        .run(id, hashed, role.key, newCredentialValidUntil(db), at)
     }
     // Si el admin se reinicia a sí mismo no se le obliga a cambiarla de nuevo.
     sql

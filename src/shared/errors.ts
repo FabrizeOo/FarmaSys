@@ -16,6 +16,7 @@ export type ErrorCode =
   | 'SIN_PIN'
   | 'PIN_INCORRECTO'
   | 'MODO_CONFIGURACION'
+  | 'SIN_CONEXION'
 
 export interface AppErrorPayload {
   code: ErrorCode

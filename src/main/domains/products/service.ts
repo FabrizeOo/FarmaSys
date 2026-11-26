@@ -1,6 +1,7 @@
 import type { Db } from '../../db/client'
 import type { Session } from '../../session'
 import { AppError } from '@shared/errors'
+import { unitKey } from '@shared/units'
 import { equivalenceKeyFor, newId, naturalId } from '@shared/ids'
 import { addDays, limaDate } from '@shared/dates'
 import type {
@@ -436,8 +437,14 @@ function saveUnits(db: Db, session: Session, productId: string, data: ProductDat
     .prepare('SELECT id, name, factor, price_cents, active FROM product_units WHERE product_id = ? AND deleted_at IS NULL')
     .all(productId) as { id: string; name: string; factor: number; price_cents: number; active: number }[]
   const byId = new Map(existing.map((u) => [u.id, u]))
-  const byName = new Map(existing.map((u) => [u.name.toLocaleLowerCase('es'), u]))
+  // Datos antiguos pueden tener "Blister" y "blíster" a la vez: ante el empate gana la unidad activa.
+  const byName = new Map([...existing].sort((a, b) => a.active - b.active).map((u) => [unitKey(u.name), u]))
+  // Nombres exactos ocupados (incluidas las borradas: el índice único de SQLite las sigue contando).
+  const taken = new Map(
+    (sql.prepare('SELECT id, name FROM product_units WHERE product_id = ?').all(productId) as { id: string; name: string }[]).map((u) => [u.name, u.id])
+  )
   const kept = new Set<string>()
+  const activeKeys = new Set<string>()
   const claimed = new Set<string>()
   const ids = new Map<string, string>()
   const defaultIdx = Math.max(
@@ -451,14 +458,14 @@ function saveUnits(db: Db, session: Session, productId: string, data: ProductDat
      VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
   data.units.forEach((u, i) => {
-    const match = (u.id ? byId.get(u.id) : undefined) ?? byName.get(u.name.toLocaleLowerCase('es'))
+    const match = (u.id ? byId.get(u.id) : undefined) ?? byName.get(unitKey(u.name))
     if (u.id && !byId.has(u.id)) throw new AppError('VALIDACION', 'Unidad desconocida.', { [`units.${i}.name`]: 'Unidad desconocida' })
     if (match && claimed.has(match.id)) {
       throw new AppError('CONFLICTO', `Hay dos unidades que corresponden a "${match.name}". Revise los nombres.`, { [`units.${i}.name`]: 'Unidad repetida' })
     }
     if (match) claimed.add(match.id)
-    const sameName = byName.get(u.name.toLocaleLowerCase('es'))
-    if (match && sameName && sameName.id !== match.id) {
+    const sameName = byName.get(unitKey(u.name))
+    if (match && unitKey(match.name) !== unitKey(u.name) && sameName && sameName.id !== match.id) {
       throw new AppError('CONFLICTO', `Ya existe otra unidad llamada "${u.name}" (puede estar desactivada).`, { [`units.${i}.name`]: 'Nombre repetido' })
     }
     if (match && match.factor !== u.factor) {
@@ -476,6 +483,14 @@ function saveUnits(db: Db, session: Session, productId: string, data: ProductDat
       throw new AppError('SIN_PERMISO', 'Su usuario no puede cambiar precios de venta.', { [`units.${i}.priceCents`]: 'Sin permiso' })
     }
     let unitId: string
+    // Si la forma normalizada ("blíster") ya la usa otra fila del producto, se conserva el nombre anterior.
+    const owner = taken.get(u.name)
+    const name = owner && owner !== match?.id ? (match ? match.name : null) : u.name
+    if (name === null) {
+      throw new AppError('CONFLICTO', `Ya existe una unidad llamada "${u.name}" en este producto (puede estar eliminada). Use otro nombre.`, {
+        [`units.${i}.name`]: 'Nombre repetido'
+      })
+    }
     if (match) {
       unitId = match.id
       sql
@@ -483,7 +498,7 @@ function saveUnits(db: Db, session: Session, productId: string, data: ProductDat
           `UPDATE product_units SET name = ?, factor = ?, price_cents = ?, is_base = ?, is_default = ?, active = ?, sort_order = ?,
              updated_at = ?, synced_at = NULL WHERE id = ?`
         )
-        .run(u.name, u.factor, u.priceCents, u.factor === 1 ? 1 : 0, isDefault, u.factor === 1 || u.active ? 1 : 0, i, at, unitId)
+        .run(name, u.factor, u.priceCents, u.factor === 1 ? 1 : 0, isDefault, u.factor === 1 || u.active ? 1 : 0, i, at, unitId)
     } else {
       unitId = newId()
       sql
@@ -491,13 +506,17 @@ function saveUnits(db: Db, session: Session, productId: string, data: ProductDat
           `INSERT INTO product_units (id, branch_id, created_at, updated_at, product_id, name, factor, price_cents, is_base, is_default, active, sort_order)
            VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(unitId, at, at, productId, u.name, u.factor, u.priceCents, u.factor === 1 ? 1 : 0, isDefault, u.factor === 1 || u.active ? 1 : 0, i)
+        .run(unitId, at, at, productId, name, u.factor, u.priceCents, u.factor === 1 ? 1 : 0, isDefault, u.factor === 1 || u.active ? 1 : 0, i)
     }
     if (priceChanged) {
       priceHistory.run(newId(), at, at, productId, unitId, match ? match.price_cents : null, u.priceCents, session.userId, opts.priceReason ?? null, at)
     }
     kept.add(unitId)
-    ids.set(u.name.toLocaleLowerCase('es'), unitId)
+    taken.set(name, unitId)
+    // Con unidades homónimas heredadas (una activa y otra desactivada), los códigos de barras apuntan a la activa.
+    const k = unitKey(u.name)
+    if (!activeKeys.has(k)) ids.set(k, unitId)
+    if (u.active !== false || u.factor === 1) activeKeys.add(k)
   })
   // Unidades que ya no vienen: se desactivan (las ventas antiguas las siguen referenciando).
   for (const u of existing) {
@@ -513,7 +532,7 @@ function saveBarcodes(db: Db, productId: string, data: ProductData, unitIds: Map
   const sql = db.$client
   const wanted = new Set(data.barcodes.map((b) => b.barcode))
   data.barcodes.forEach((b, i) => {
-    const unitId = b.unitName ? (unitIds.get(b.unitName.toLocaleLowerCase('es')) ?? null) : null
+    const unitId = b.unitName ? (unitIds.get(unitKey(b.unitName)) ?? null) : null
     const row = sql
       .prepare(
         `SELECT b.id, b.product_id, b.deleted_at, p.name FROM product_barcodes b JOIN products p ON p.id = b.product_id WHERE b.barcode = ?`

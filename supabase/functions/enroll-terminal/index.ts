@@ -21,6 +21,8 @@ Deno.serve(async (req) => {
     }
     const b = (await req.json()) as Body
     if (!/^[0-9a-f-]{36}$/i.test(b?.terminal_id ?? '') || !b.branch_id || !(b.name ?? '').trim()) return fail('Datos incompletos')
+    // Un administrador asignado a una sucursal solo agrega PCs a la suya.
+    if (who.branchId && who.branchId !== b.branch_id) return fail('Solo puede agregar PCs a su propia sucursal', 403)
     const scopes = b.scopes?.length ? b.scopes : ['general']
     // Primero se valida: una solicitud inválida nunca rota la contraseña de una PC ya enrolada.
     const check = await sb.rpc('admin_enroll_check', { p_terminal_id: b.terminal_id, p_branch_id: b.branch_id, p_scopes: scopes })

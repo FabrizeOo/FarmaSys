@@ -273,6 +273,11 @@ export async function unlockConfigMode(db: Db, session: Session, pin: string, no
   return now + CONFIG_MODE_MINUTES * 60_000
 }
 
+/** Verifica la contraseña del usuario conectado (con el mismo bloqueo que el ingreso). */
+export function verifyOwnPassword(db: Db, session: Session, password: string): Promise<void> {
+  return reauthenticate(db, session.userId, password, 'password')
+}
+
 export async function changeOwnPassword(db: Db, session: Session, current: string, next: string): Promise<void> {
   const sql = db.$client
   await reauthenticate(db, session.userId, current, 'current')

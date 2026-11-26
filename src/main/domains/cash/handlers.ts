@@ -6,6 +6,7 @@ import { saveWithDialog, sessionOf } from '../products/handlers'
 import { renderCashReportHtml } from '../printing/cash-report'
 import { htmlToPdf, printHtml } from '../printing/print'
 import { currentCashSession, issuerInfo } from '../sales/service'
+import { runBackup } from '../backup/handlers'
 import { addCashMovement, cashHistory, cashSummary, closeCashSession, reopenCashSession } from './service'
 
 export function registerCashHandlers(): void {
@@ -16,7 +17,12 @@ export function registerCashHandlers(): void {
     return id ? cashSummary(db, s, id) : null
   })
   handle('cash.movement', (input, ctx) => addCashMovement(getDb(), sessionOf(ctx), input))
-  handle('cash.close', (input, ctx) => closeCashSession(getDb(), sessionOf(ctx), input))
+  handle('cash.close', (input, ctx) => {
+    const summary = closeCashSession(getDb(), sessionOf(ctx), input)
+    // Respaldo local al cerrar caja (en segundo plano: el cierre no espera la copia).
+    void runBackup('cierre_caja')
+    return summary
+  })
   handle('cash.reopen', (input, ctx) => reopenCashSession(getDb(), sessionOf(ctx), input))
   handle('cash.history', (q, ctx) => cashHistory(getDb(), sessionOf(ctx), q))
   handle('cash.filters', (_i, ctx) => {

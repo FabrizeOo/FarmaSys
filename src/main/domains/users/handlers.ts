@@ -3,6 +3,7 @@ import { getDb } from '../../db/client'
 import { handle } from '../../ipc/registry'
 import type { Session } from '../../session'
 import { reloadCurrentSession } from '../auth/handlers'
+import { cloudAccountActive, cloudAccountChanged } from '../cloud/handlers'
 import {
   createUser,
   listRoles,
@@ -23,18 +24,24 @@ export function registerUserHandlers(): void {
   handle('users.list', () => listUsers(getDb()))
   handle('users.create', async (input, ctx) => {
     const db = getDb()
-    await createUser(db, requireSession(ctx.session), input)
+    const id = await createUser(db, requireSession(ctx.session), input)
+    // Con nube: su cuenta en línea (para ingresar en otras PCs) se crea cuando su perfil termine de subir.
+    cloudAccountChanged(id, input.username, input.password)
     return listUsers(db)
   })
   handle('users.update', (input, ctx) => {
     const db = getDb()
+    const before = db.$client.prepare('SELECT active FROM profiles WHERE id = ?').get(input.id) as { active: number } | undefined
     updateUser(db, requireSession(ctx.session), input)
+    if (before && (before.active === 1) !== input.active) cloudAccountActive(input.id, input.active)
     reloadCurrentSession(db)
     return listUsers(db)
   })
   handle('users.resetPassword', async ({ id, password }, ctx) => {
     const db = getDb()
     await resetUserPassword(db, requireSession(ctx.session), id, password)
+    const u = db.$client.prepare('SELECT username FROM profiles WHERE id = ?').get(id) as { username: string } | undefined
+    if (u) cloudAccountChanged(id, u.username, password)
     return listUsers(db)
   })
   handle('users.setPin', async ({ id, pin }, ctx) => {

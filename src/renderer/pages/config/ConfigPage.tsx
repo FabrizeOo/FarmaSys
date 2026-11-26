@@ -7,6 +7,8 @@ import { ConfigUnlock } from '@/components/auth/ConfigUnlock'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/stores/session'
 import { AuditSection } from './AuditSection'
+import { BackupSection } from './BackupSection'
+import { CloudSection } from './CloudSection'
 import { DemoSection } from './DemoSection'
 import { RolesSection } from './RolesSection'
 import { SecuritySection } from './SecuritySection'
@@ -29,6 +31,8 @@ const TABS: Tab[] = [
   { id: 'roles', label: 'Roles y permisos', locked: true, permission: 'usuarios.gestionar', render: () => <RolesSection /> },
   { id: 'seguridad', label: 'Seguridad', locked: true, permission: 'config.ver', render: () => <SecuritySection /> },
   { id: 'sunat', label: 'SUNAT e impresora', locked: true, permission: 'config.ver', render: () => <SunatSection /> },
+  { id: 'nube', label: 'Nube', locked: true, permission: 'config.ver', render: () => <CloudSection /> },
+  { id: 'respaldos', label: 'Respaldos', locked: true, permission: 'respaldos.gestionar', render: () => <BackupSection /> },
   { id: 'demo', label: 'Datos de prueba', locked: true, permission: 'config.editar', render: () => <DemoSection /> },
   { id: 'auditoria', label: 'Auditoría', locked: false, permission: 'auditoria.ver', render: () => <AuditSection /> }
 ]
@@ -47,7 +51,7 @@ function useConfigMode(): boolean {
 
 /**
  * Modo configuración (CLAUDE.md §12): lo que afecta a todo el sistema exige el PIN del administrador.
- * Las secciones de farmacia, series, impresora, nube, sucursales y respaldos se suman en sus fases.
+ * Las secciones de farmacia, series y sucursales se suman en sus fases.
  */
 export default function ConfigPage() {
   const session = useSession((s) => s.session)

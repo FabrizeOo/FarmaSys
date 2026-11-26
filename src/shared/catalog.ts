@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isValidIsoDate } from './dates'
 import { TAX_AFFECTATIONS, type TaxAffectation } from './tax'
+import { canonicalUnitName, unitKey } from './units'
 
 /** Condición de venta (DIGEMID). */
 export const SALE_CONDITIONS = {
@@ -61,7 +62,7 @@ export const priceCentsSchema = z.number().int('Precio inválido').min(0, 'El pr
 export const productUnitInputSchema = z.object({
   /** Presente al editar una unidad existente. */
   id: z.string().min(1).max(64).optional(),
-  name: trimmed(30).min(1, 'Indique el nombre de la unidad'),
+  name: trimmed(30).min(1, 'Indique el nombre de la unidad').transform(canonicalUnitName),
   /** Cuántas unidades base contiene (tableta = 1, blíster = 10, caja = 100). */
   factor: z.number().int('El factor debe ser entero').min(1, 'El factor mínimo es 1').max(100_000, 'Factor demasiado alto'),
   priceCents: priceCentsSchema,
@@ -73,7 +74,7 @@ export type ProductUnitInput = z.infer<typeof productUnitInputSchema>
 export const productBarcodeInputSchema = z.object({
   barcode: barcodeSchema,
   /** Nombre de la unidad que se vende al escanear (debe existir en units); null = unidad por defecto. */
-  unitName: z.string().trim().max(30).nullish().transform((v) => (v ? v : null))
+  unitName: z.string().trim().max(30).nullish().transform((v) => (v ? canonicalUnitName(v) : null))
 })
 
 export const productInputSchema = z
@@ -107,10 +108,13 @@ export const productInputSchema = z
       ctx.addIssue({ code: 'custom', path: ['units'], message: 'Debe existir exactamente una unidad con factor 1 (la unidad mínima)' })
     }
     const names = new Set<string>()
+    const activeNames = new Set<string>()
     const factors = new Set<number>()
     p.units.forEach((u, i) => {
-      const key = u.name.toLocaleLowerCase('es')
-      if (names.has(key)) ctx.addIssue({ code: 'custom', path: ['units', i, 'name'], message: 'Unidad repetida' })
+      const key = unitKey(u.name)
+      // Datos antiguos pueden traer "Blister" (activa) y "blíster" (desactivada): solo choca entre unidades activas.
+      if (u.active !== false && activeNames.has(key)) ctx.addIssue({ code: 'custom', path: ['units', i, 'name'], message: 'Unidad repetida' })
+      if (u.active !== false) activeNames.add(key)
       if (factors.has(u.factor)) ctx.addIssue({ code: 'custom', path: ['units', i, 'factor'], message: 'Ya existe una unidad con ese factor' })
       names.add(key)
       factors.add(u.factor)
@@ -122,7 +126,7 @@ export const productInputSchema = z
     p.barcodes.forEach((b, i) => {
       if (codes.has(b.barcode)) ctx.addIssue({ code: 'custom', path: ['barcodes', i, 'barcode'], message: 'Código repetido' })
       codes.add(b.barcode)
-      if (b.unitName && !names.has(b.unitName.toLocaleLowerCase('es'))) {
+      if (b.unitName && !names.has(unitKey(b.unitName))) {
         ctx.addIssue({ code: 'custom', path: ['barcodes', i, 'unitName'], message: 'La unidad no existe en este producto' })
       }
     })
