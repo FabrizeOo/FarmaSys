@@ -313,3 +313,9 @@ Total parte 1: 19 hallazgos de implementación, 19 corregidos, 0 justificados (m
 **Justificado (desacuerdo, 2.ª ronda → decide el usuario):** al conectar la nube, las credenciales de los usuarios que ya existían en la PC principal NO se limitan a 30 días. Codex propone limitarlas; Claude no lo hace porque esos usuarios aún no tienen cuenta en la nube y quedarían bloqueados en su propia PC al mes, sin forma de revalidar hasta que el administrador les restablezca la contraseña. Vencen en cuanto ingresan una vez con internet o se les restablece la contraseña.
 
 Total parte 2: 9 + 3 + 15 hallazgos (27), 26 corregidos, 1 justificado; además 1 bug encontrado por las pruebas reales (signOut global) y 2 por los tests de Codex. 1363 tests locales, 29 contra Supabase real y prueba de humo en verde.
+
+## 2026-11-26 · Fase 11 (SUNAT directo, SEE del contribuyente)
+
+**Reparto invertido:** Codex implementó la fase (XML UBL 2.1 de boleta/factura/nota de crédito, firma XML-DSig con el .pfx, ZIP, SOAP `sendBill`, lectura del CDR, archivo local de XML y CDR) y sus tests; hizo además una autorrevisión con 2 hallazgos importantes que corrigió. Claude revisó el código (totales en céntimos enteros que cuadran con la venta, afectaciones 10/20/30, monto en letras, validaciones previas, NC con referencia) y ejecutó la prueba contra el ambiente **beta de SUNAT** (`FARMASYS_SUNAT_BETA=1`): en verde. Sin hallazgos nuevos de Claude. Pendientes normativos (canal de boletas por resumen diario, código de establecimiento, representación impresa, custodia de XML/CDR, consulta de constancias ante el código 1033) en PENDIENTES_NORMATIVOS.md.
+
+Revisión: 2 hallazgos (autorrevisión de Codex), 2 corregidos, 0 justificados. 1401 tests y prueba de humo en verde.

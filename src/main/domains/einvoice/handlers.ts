@@ -1,15 +1,15 @@
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
-import { BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { AppError } from '@shared/errors'
 import type { SunatConfig, SunatMode } from '@shared/einvoice'
 import { getDb } from '../../db/client'
 import { handle } from '../../ipc/registry'
 import { writeAudit } from '../../services/audit'
-import { setSecret, hasSecret } from '../../services/secrets'
+import { setSecret, hasSecret, getSecret } from '../../services/secrets'
 import { getSetting, setSetting } from '../../services/settings'
 import { sessionOf } from '../products/handlers'
-import { einvoiceSummary, processQueue, startEInvoiceWorker } from './queue'
+import { configuredProviders, einvoiceSummary, processQueue, startEInvoiceWorker } from './queue'
 
 function config(): SunatConfig {
   const db = getDb()
@@ -21,11 +21,12 @@ function config(): SunatConfig {
     hasCertificatePassword: hasSecret(db, 'sunat_certificado_clave'),
     deadlineDays: getSetting<number>(db, 'sunat_plazo_dias', 3),
     ruc: getSetting<string>(db, 'ruc', ''),
-    sunatAvailable: false
+    sunatAvailable: true
   }
 }
 
 export function registerEInvoiceHandlers(): void {
+  const providers = configuredProviders({ db: getDb(), dataDir: app.getPath('userData'), readSecret: key => getSecret(getDb(), key) })
   handle('einvoice.config', () => config())
 
   handle('einvoice.saveConfig', (input, ctx) => {
@@ -75,9 +76,9 @@ export function registerEInvoiceHandlers(): void {
   handle('einvoice.retryNow', async (_i, ctx) => {
     const db = getDb()
     db.$client.prepare("UPDATE einvoice_documents SET next_attempt_at = NULL WHERE status IN ('pendiente', 'incierto')").run()
-    await processQueue(db)
+    await processQueue(db, providers)
     return einvoiceSummary(db, sessionOf(ctx).branchId)
   })
 
-  startEInvoiceWorker(getDb)
+  startEInvoiceWorker(getDb, providers)
 }

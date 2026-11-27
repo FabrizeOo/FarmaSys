@@ -1,5 +1,8 @@
 import { randomUUID, createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { sales } from '../../src/main/db/schema/sales'
+import { einvoiceDocuments } from '../../src/main/db/schema/einvoice'
 import { openDatabase } from '../../src/main/db/client'
 import { backoffMs, defaultProviders, einvoiceSummary, processQueue, recoverInFlight } from '../../src/main/domains/einvoice/queue'
 import { SimulatedProvider, SunatDirectProvider, type EInvoiceDocument, type EInvoiceProvider, type SendResult } from '../../src/main/domains/einvoice/provider'
@@ -96,6 +99,34 @@ describe('cola SUNAT: integración SQLite y proveedores adversariales', () => {
     expect(state(id)).toMatchObject({ status: 'observado', hash: 'hash-observado', last_error: 'Observación', next_attempt_at: null })
     expect(einvoiceSummary(db(), 'branch', when)).toMatchObject({ aceptado: 1, overdue: 0 })
     expect(await processQueue(db(), () => provider(send), when + 86_400_000)).toBe(0)
+  })
+
+  it('notas de crédito bloqueadas no consumen el límite ni impiden enviar otras válidas', async () => {
+    const originalDoc = issue()
+    const originalSale = (sql().prepare('SELECT sale_id FROM einvoice_documents WHERE id = ?').get(originalDoc) as { sale_id: string }).sale_id
+    sql().prepare("UPDATE einvoice_documents SET status = 'rechazado' WHERE id = ?").run(originalDoc)
+    const sale = db().select().from(sales).where(eq(sales.id, originalSale)).get()!
+    const document = db().select().from(einvoiceDocuments).where(eq(einvoiceDocuments.id, originalDoc)).get()!
+    function note(number: number, parentId: string) {
+      const saleId = randomUUID()
+      const id = randomUUID()
+      // Fixtures de la cola: INSERT conserva las guardias de inmutabilidad de las ventas.
+      db().insert(sales).values({ ...sale, id: saleId, docType: 'nota_credito', series: 'BC01', number, refSaleId: parentId, opId: null }).run()
+      db().insert(einvoiceDocuments).values({ ...document, id, saleId, docKey: `20100070970-07-BC01-${number}`, status: 'pendiente' }).run()
+      return id
+    }
+    for (let i = 0; i < 21; i++) {
+      note(i + 1, originalSale)
+    }
+    const acceptedOriginal = issue()
+    const acceptedSale = (sql().prepare('SELECT sale_id FROM einvoice_documents WHERE id = ?').get(acceptedOriginal) as { sale_id: string }).sale_id
+    sql().prepare("UPDATE einvoice_documents SET status = 'aceptado' WHERE id = ?").run(acceptedOriginal)
+    const validNc = note(22, acceptedSale)
+    const send = vi.fn(async () => accepted)
+    expect(await processQueue(db(), () => provider(send), when, 1)).toBe(1)
+    expect(state(validNc)).toMatchObject({ status: 'aceptado', attempts: 1 })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(sql().prepare("SELECT COUNT(*) AS n FROM einvoice_documents WHERE status = 'pendiente' AND attempts = 0").get()).toEqual({ n: 21 })
   })
 
   it('recoverInFlight recupera solo enviando, conserva intentos y permite reenvío inmediato', async () => {
