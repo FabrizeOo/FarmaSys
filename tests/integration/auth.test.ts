@@ -182,6 +182,7 @@ const configInputs = {
   'backup.now': undefined,
   'backup.copyTo': undefined,
   'backup.openFolder': undefined,
+  'backup.restore': { file: null, confirmation: 'RESTAURAR' },
   'cloud.probe': { url: 'https://abcdefgh.supabase.co', publishableKey: 'sb_publishable_xxxxxxxxxxxxxxxxxxxx' },
   'cloud.connect': {
     url: 'https://abcdefgh.supabase.co', publishableKey: 'sb_publishable_xxxxxxxxxxxxxxxxxxxx', bootstrapCode: 'codigo-de-arranque-largo', password: PASSWORD

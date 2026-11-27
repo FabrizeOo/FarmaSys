@@ -374,6 +374,12 @@ export const ipcContract = {
   'backup.now': channel<BackupStatus>()(z.undefined(), 'respaldos.gestionar', CFG),
   'backup.copyTo': channel<FileSaved>()(z.undefined(), 'respaldos.gestionar', CFG),
   'backup.openFolder': channel<void>()(z.undefined(), 'respaldos.gestionar', CFG),
+  /** Reemplaza todos los datos por un respaldo (exige escribir la frase): luego el programa se reinicia. */
+  'backup.restore': channel<{ restarting: boolean }>()(
+    z.object({ file: z.string().max(200).nullable(), confirmation: z.literal('RESTAURAR') }),
+    'respaldos.gestionar',
+    CFG
+  ),
   'demo.seed': channel<DemoStatus>()(z.undefined(), 'config.editar', CFG),
   /** Exige escribir la frase de confirmación: es irreversible. */
   'demo.wipe': channel<DemoStatus>()(

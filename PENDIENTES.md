@@ -27,3 +27,4 @@
 - **Desconectar una PC de la nube** (o cambiar de proyecto) no tiene pantalla todavía: hoy se hace revocando su cuenta de máquina en Supabase (GUIA_SUPABASE.md §9).
 - **Restauración de respaldos** desde la app: fase 12 (los archivos ya se generan y verifican).
 
+- **Decisión del usuario — Windows 32 bits**: ver DECISIONES.md (fase 12). Hoy solo se compila x64.

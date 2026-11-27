@@ -1,4 +1,5 @@
-# Configuración del instalador. Se completa en la fase 12 (ícono, firma, publicación de updates).
+# Configuración del instalador (fase 12): ícono, accesos directos y actualizaciones automáticas por GitHub Releases.
+# El ícono se genera con `node scripts/make-icon.mjs` (resources/icon.png).
 appId: pe.farmasys.app
 productName: FarmaSys
 copyright: FarmaSys
@@ -21,10 +22,20 @@ asarUnpack:
   - node_modules/@node-rs/**
 # better-sqlite3 v13 usa N-API (binario compatible con Electron sin recompilar).
 npmRebuild: false
+icon: resources/icon.png
+# Actualizaciones automáticas (electron-updater): el workflow release.yml publica el instalador y latest.yml en el
+# release del tag. Defina GH_OWNER y GH_REPO (y GH_TOKEN para publicar) al compilar; ver README.md.
+publish:
+  provider: github
+  owner: ${env.GH_OWNER}
+  repo: ${env.GH_REPO}
+  releaseType: release
 win:
+  icon: resources/icon.png
   target:
     - target: nsis
-      arch: [x64, ia32]
+      # Solo 64 bits: Electron 44+ no publica Windows ia32 (DECISIONES.md, fase 12).
+      arch: [x64]
   artifactName: FarmaSys-Setup-${version}-${arch}.${ext}
 nsis:
   oneClick: false
@@ -33,6 +44,9 @@ nsis:
   createDesktopShortcut: always
   createStartMenuShortcut: true
   shortcutName: FarmaSys
+  uninstallDisplayName: FarmaSys
+  # Al desinstalar NO se borran los datos de la farmacia (base y respaldos en %APPDATA%\FarmaSys).
+  deleteAppDataOnUninstall: false
   language: '3082'
 linux:
   target: [AppImage, deb]

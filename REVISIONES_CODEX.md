@@ -319,3 +319,20 @@ Total parte 2: 9 + 3 + 15 hallazgos (27), 26 corregidos, 1 justificado; además 
 **Reparto invertido:** Codex implementó la fase (XML UBL 2.1 de boleta/factura/nota de crédito, firma XML-DSig con el .pfx, ZIP, SOAP `sendBill`, lectura del CDR, archivo local de XML y CDR) y sus tests; hizo además una autorrevisión con 2 hallazgos importantes que corrigió. Claude revisó el código (totales en céntimos enteros que cuadran con la venta, afectaciones 10/20/30, monto en letras, validaciones previas, NC con referencia) y ejecutó la prueba contra el ambiente **beta de SUNAT** (`FARMASYS_SUNAT_BETA=1`): en verde. Sin hallazgos nuevos de Claude. Pendientes normativos (canal de boletas por resumen diario, código de establecimiento, representación impresa, custodia de XML/CDR, consulta de constancias ante el código 1033) en PENDIENTES_NORMATIVOS.md.
 
 Revisión: 2 hallazgos (autorrevisión de Codex), 2 corregidos, 0 justificados. 1401 tests y prueba de humo en verde.
+
+## 2026-11-26 · Fase 12 (restauración, instalador, actualizaciones, workflows, documentación)
+
+**Reparto:** Claude hizo la restauración guiada, el ícono, la configuración del instalador y las actualizaciones automáticas; Codex escribió los workflows de GitHub Actions (keep-alive, respaldo cifrado diario de la base, publicación) y la documentación (README, MANUAL_USUARIO, CHECKLIST_PRUEBAS, GUIA_SUPABASE §8 y rotación de claves); Claude los revisó (quitó la marca BOM, dejó la publicación solo en x64). Codex detectó que **Electron 44+ ya no publica Windows de 32 bits** (verificado: v45 sin ia32, v43 sí) → decisión pendiente del usuario.
+
+**Revisión de la parte de Claude (5 hallazgos, 5 corregidos)**
+
+| # | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| 1 | CRÍTICO (datos) | Se borraban WAL/SHM sin comprobar exclusividad ni volcar el WAL | Corregido: bloqueo exclusivo + checkpoint TRUNCATE comprobado; si otra conexión lee, se aborta; limpieza al arrancar de un reemplazo cortado |
+| 2 | IMPORTANTE | Durante la restauración seguían el calendario y otras restauraciones; sin revalidar sesión tras las esperas | Corregido |
+| 3 | IMPORTANTE | Se aceptaba cualquier SQLite con 5 tablas con esos nombres | Corregido: exige la tabla de migraciones y rechaza respaldos de una versión más nueva |
+| 4 | IMPORTANTE | Un enlace duro a la base viva pasaba la protección | Corregido: se compara la identidad del archivo |
+| 5 | IMPORTANTE | Faltaban pruebas de WAL pendiente y conexión abierta | Corregido: 2 pruebas nuevas |
+
+Actualizaciones y publicación: sin hallazgos. Instalador x64 generado (135 MB) y la app empaquetada pasa la prueba de humo.
+Total: 5 hallazgos, 5 corregidos, 0 justificados.

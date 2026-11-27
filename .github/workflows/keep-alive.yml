@@ -1,0 +1,55 @@
+name: Keep alive Supabase
+on:
+  schedule:
+    # Lunes, jueves y sábado: intervalos de 2–3 días (UTC).
+    - cron: '17 9 * * 1,4,6'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  projects:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      any: ${{ steps.select.outputs.any }}
+    steps:
+      - id: select
+        shell: bash
+        env:
+          TEST_URL: ${{ secrets.SUPABASE_URL }}
+          TEST_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          PROD_URL: ${{ secrets.SUPABASE_URL_PROD }}
+          PROD_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY_PROD }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          projects = []
+          for name, prefix in [('pruebas', 'TEST'), ('produccion', 'PROD')]:
+              url, key = os.getenv(prefix+'_URL'), os.getenv(prefix+'_KEY')
+              if bool(url) != bool(key):
+                  raise SystemExit('Configuración incompleta: ' + name)
+              if url and key:
+                  projects.append({'project': name, 'suffix': '_PROD' if prefix == 'PROD' else ''})
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('matrix='+json.dumps({'include': projects})+'\n')
+              f.write('any='+str(bool(projects)).lower()+'\n')
+          PY
+  ping:
+    needs: projects
+    if: needs.projects.outputs.any == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.projects.outputs.matrix) }}
+    name: Consulta ${{ matrix.project }}
+    steps:
+      - shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets[format('SUPABASE_URL{0}', matrix.suffix)] }}
+          SUPABASE_KEY: ${{ secrets[format('SUPABASE_PUBLISHABLE_KEY{0}', matrix.suffix)] }}
+        run: |
+          set -euo pipefail
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 15 --max-time 60 \
+            --header "apikey: $SUPABASE_KEY" "${SUPABASE_URL%/}/auth/v1/settings")
+          [[ "$code" =~ ^2[0-9][0-9]$ ]] || { echo "Consulta fallida (HTTP $code)"; exit 1; }

@@ -1,0 +1,54 @@
+name: Respaldo diario de Supabase
+on:
+  schedule:
+    - cron: '43 7 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: backup-db
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      PGSSLMODE: require
+    steps:
+      - name: Comprobar secretos obligatorios
+        shell: bash
+        run: |
+          test -n "$SUPABASE_DB_URL" && test -n "$BACKUP_PASSPHRASE" || { echo 'Faltan secretos del respaldo'; exit 1; }
+      - name: Instalar cliente PostgreSQL 17 desde PGDG
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-17 gnupg
+      - name: Comprimir y cifrar (solo se conserva el archivo cifrado)
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p encrypted
+          # SQL comprimido: restaurar con gzip y psql, no con pg_restore.
+          # La URL se pasa por entorno; stderr privado evita revelar datos de conexión.
+          trap 'rm -f "$RUNNER_TEMP/dump-errors"' EXIT
+          export PGDATABASE="$SUPABASE_DB_URL"
+          if ! /usr/lib/postgresql/17/bin/pg_dump --no-owner --no-acl 2> "$RUNNER_TEMP/dump-errors" | gzip -c | \
+            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+              --output "encrypted/farmasys-$(date -u +%Y%m%dT%H%M%SZ).sql.gz.gpg" 3<<< "$BACKUP_PASSPHRASE"; then
+            echo 'Falló el respaldo o el cifrado; revise conexión, permisos y versión del servidor.'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supabase-db-${{ github.run_id }}-${{ github.run_attempt }}
+          path: encrypted/*.gpg
+          if-no-files-found: error
+          retention-days: 30

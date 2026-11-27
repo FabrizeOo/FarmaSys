@@ -1,7 +1,11 @@
-import { dialog, shell } from 'electron'
+import { app, dialog, shell } from 'electron'
+import { basename, join } from 'node:path'
+import { closeDb } from '../../db/client'
+import { stopCloud } from '../cloud/handlers'
 import { getDb } from '../../db/client'
 import { handle, type HandlerContext } from '../../ipc/registry'
-import { backupsDir, databasePath } from '../../paths'
+import { readdirSync } from 'node:fs'
+import { backupsDir, databasePath, migrationsDir } from '../../paths'
 import { log } from '../../logger'
 import { getSession, type Session } from '../../session'
 import { heavyWorker } from '../../services/worker-pool'
@@ -12,6 +16,9 @@ import {
   dueBackup,
   isLiveDatabasePath,
   lastBackupAt,
+  cleanupInterruptedRestore,
+  swapDatabase,
+  validateBackupFile,
   listBackups,
   type BackupFile,
   type BackupReason
@@ -32,6 +39,25 @@ let running: Promise<BackupFile | null> | null = null
 let queued: BackupReason | null = null
 let lastError: string | null = null
 let timer: NodeJS.Timeout | null = null
+let restoring = false
+
+/** Migraciones que conoce esta versión de la app (un respaldo de una versión más nueva no se restaura). */
+function knownMigrations(): number {
+  try {
+    return readdirSync(migrationsDir()).filter((f) => f.endsWith('.sql')).length
+  } catch {
+    return Number.MAX_SAFE_INTEGER
+  }
+}
+
+/** Al arrancar: limpia un reemplazo de base que se haya cortado. */
+export function recoverInterruptedRestore(): void {
+  try {
+    cleanupInterruptedRestore(databasePath())
+  } catch (e) {
+    log.warn('No se pudo limpiar una restauración interrumpida', e)
+  }
+}
 
 function fail(reason: BackupReason, e: unknown): null {
   lastError = e instanceof Error ? e.message : String(e)
@@ -87,7 +113,7 @@ export function backupInProgress(): boolean {
 
 /** Revisa el calendario y respalda si corresponde. */
 export async function checkBackupSchedule(now = Date.now()): Promise<void> {
-  if (running) return
+  if (running || restoring) return
   let reason: BackupReason | null
   try {
     reason = dueBackup(now, lastBackupAt(backupsDir(), now))
@@ -99,7 +125,7 @@ export async function checkBackupSchedule(now = Date.now()): Promise<void> {
 }
 
 export function startBackupScheduler(): void {
-  if (timer) return
+  if (timer || restoring) return
   // Primer chequeo a los 20 s del arranque: no compite con la apertura de la ventana.
   setTimeout(() => void checkBackupSchedule(), 20_000).unref()
   timer = setInterval(() => void checkBackupSchedule(), CHECK_EVERY_MS)
@@ -176,6 +202,65 @@ export function registerBackupHandlers(): void {
     log.info(`Copia de respaldo guardada en ${res.filePath} por ${s.userId}`)
     return { saved: true, path: res.filePath }
   })
+  /**
+   * Restauración guiada: valida el respaldo, guarda una copia de la base actual, la reemplaza y reinicia el programa.
+   * `file` es un respaldo de la lista; sin él, se elige un archivo (USB u otra carpeta).
+   */
+  handle('backup.restore', async ({ file }, ctx) => {
+    if (restoring) throw new AppError('CONFLICTO', 'Ya se está restaurando un respaldo.')
+    const s = sessionOf(ctx)
+    let source: string
+    if (file) {
+      const found = listBackups(backupsDir()).find((b) => b.file === basename(file))
+      if (!found) throw new AppError('NO_ENCONTRADO', 'Ese respaldo ya no existe.')
+      source = found.path
+    } else {
+      const win = windowOf(ctx)
+      const opts = { title: 'Elegir el respaldo a restaurar', properties: ['openFile' as const], filters: [{ name: 'Respaldo FarmaSys', extensions: ['db'] }] }
+      const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+      if (res.canceled || !res.filePaths[0]) return { restarting: false }
+      source = res.filePaths[0]
+      assertSameSession(s)
+    }
+    if (isLiveDatabasePath(source, databasePath())) throw new AppError('REGLA_NEGOCIO', 'Ese archivo es la base de datos en uso.')
+    const max = knownMigrations()
+    const check = validateBackupFile(source, max)
+    if (!check.ok) throw new AppError('REGLA_NEGOCIO', check.reason)
+    restoring = true
+    // Se detiene todo lo que usa la base antes de reemplazarla: calendario, respaldo en curso, nube y worker.
+    if (timer) clearInterval(timer)
+    timer = null
+    try {
+      await waitForBackups()
+      await stopCloud()
+      await heavyWorker.terminate().catch(() => undefined)
+      assertSameSession(s)
+    } catch (e) {
+      restoring = false
+      startBackupScheduler()
+      throw e
+    }
+    log.warn(`Restauración solicitada por ${s.userId} desde ${source}`)
+    closeDb()
+    try {
+      const { safetyCopy } = swapDatabase(databasePath(), source, join(backupsDir(), 'antes-de-restaurar'), Date.now(), max)
+      log.warn(`Base restaurada desde ${source}. Copia previa: ${safetyCopy ?? 'ninguna'}`)
+    } catch (e) {
+      log.error('Falló la restauración', e)
+      // La base original sigue en su lugar: se reinicia igual para reabrirla.
+      setTimeout(() => {
+        app.relaunch()
+        app.exit(0)
+      }, 300)
+      throw new AppError('REGLA_NEGOCIO', 'No se pudo restaurar el respaldo. Sus datos actuales no cambiaron; el programa se reiniciará.')
+    }
+    setTimeout(() => {
+      app.relaunch()
+      app.exit(0)
+    }, 300)
+    return { restarting: true }
+  })
+
   handle('backup.openFolder', async () => {
     const err = await shell.openPath(backupsDir())
     if (err) throw new AppError('REGLA_NEGOCIO', 'No se pudo abrir la carpeta de respaldos.')

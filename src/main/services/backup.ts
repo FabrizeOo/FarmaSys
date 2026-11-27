@@ -172,8 +172,99 @@ export function isLiveDatabasePath(target: string, dbFile: string): boolean {
     }
     return process.platform === 'win32' || process.platform === 'darwin' ? r.toLowerCase() : r
   }
+  // Un enlace duro a la base (otro nombre, mismo archivo) también es la base viva.
+  try {
+    const a = statSync(target)
+    const b = statSync(dbFile)
+    if (a.ino !== 0 && a.ino === b.ino && a.dev === b.dev) return true
+  } catch {
+    // El destino no existe todavía.
+  }
   const t = norm(target)
   const db = norm(dbFile)
   const dataFolder = norm(dirname(dbFile))
   return t === db || t === `${db}-wal` || t === `${db}-shm` || t === `${db}-journal` || t === dataFolder || t.startsWith(dataFolder + sep)
+}
+
+// ---------- Restauración ----------
+
+/**
+ * Antes de reemplazar la base: nadie más debe tenerla abierta y el WAL debe quedar volcado en el archivo principal.
+ * Se toma un bloqueo EXCLUSIVO (falla si otra conexión la usa) y se hace checkpoint TRUNCATE comprobado; así borrar los
+ * archivos auxiliares no pierde transacciones aunque se corte la luz después.
+ */
+function consolidate(dbFile: string): void {
+  const db = new Database(dbFile, { fileMustExist: true, timeout: 2000 })
+  try {
+    db.pragma('locking_mode = EXCLUSIVE')
+    db.exec('BEGIN EXCLUSIVE; COMMIT')
+    const [r] = db.pragma('wal_checkpoint(TRUNCATE)') as { busy: number; log: number; checkpointed: number }[]
+    if (r && r.busy !== 0) throw new Error('La base de datos todavía está en uso. Cierre otras ventanas de FarmaSys e intente de nuevo.')
+  } catch (e) {
+    if (e instanceof Error && e.message.includes('en uso')) throw e
+    throw new Error('La base de datos todavía está en uso. Cierre otras ventanas de FarmaSys e intente de nuevo.')
+  } finally {
+    db.close()
+  }
+}
+
+/** Al arrancar: si un reemplazo se cortó, borra el archivo preparado a medias (la base original sigue intacta). */
+export function cleanupInterruptedRestore(dbFile: string): void {
+  rmSync(`${dbFile}.restaurando`, { force: true })
+}
+
+/** Tablas que debe tener un respaldo de FarmaSys (evita restaurar cualquier archivo .db). */
+const REQUIRED_TABLES = ['local_meta', 'profiles', 'products', 'sales', 'inventory_movements']
+
+/**
+ * Verifica que el archivo sea un respaldo íntegro de FarmaSys y de una versión que esta app puede abrir
+ * (`maxMigrations` = migraciones que conoce la app; un respaldo de una versión más nueva se rechaza).
+ */
+export function validateBackupFile(file: string, maxMigrations = Number.MAX_SAFE_INTEGER): { ok: true; sizeBytes: number } | { ok: false; reason: string } {
+  if (!existsSync(file)) return { ok: false, reason: 'El archivo no existe.' }
+  let db: Database.Database | null = null
+  try {
+    db = new Database(file, { readonly: true, fileMustExist: true })
+    const rows = db.pragma('quick_check') as { quick_check: string }[]
+    if (rows.length !== 1 || rows[0]?.quick_check !== 'ok') return { ok: false, reason: 'El respaldo está dañado.' }
+    const tables = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name))
+    if (!REQUIRED_TABLES.every((t) => tables.has(t)) || !tables.has('__drizzle_migrations')) return { ok: false, reason: 'El archivo no es un respaldo de FarmaSys.' }
+    const applied = (db.prepare('SELECT COUNT(*) AS n FROM __drizzle_migrations').get() as { n: number }).n
+    if (applied > maxMigrations) return { ok: false, reason: 'El respaldo es de una versión más nueva de FarmaSys. Actualice el programa antes de restaurarlo.' }
+    return { ok: true, sizeBytes: statSync(file).size }
+  } catch {
+    return { ok: false, reason: 'El archivo no es un respaldo de FarmaSys o está dañado.' }
+  } finally {
+    db?.close()
+  }
+}
+
+/**
+ * Reemplaza la base por el respaldo. La base DEBE estar cerrada. Antes guarda una copia de la base actual
+ * ("antes de restaurar") para poder deshacer. El reemplazo es por renombrado: un corte no deja una base a medias.
+ */
+export function swapDatabase(
+  dbFile: string,
+  backupFile: string,
+  safetyDir: string,
+  now = Date.now(),
+  maxMigrations = Number.MAX_SAFE_INTEGER
+): { safetyCopy: string | null } {
+  const check = validateBackupFile(backupFile, maxMigrations)
+  if (!check.ok) throw new Error(check.reason)
+  if (isLiveDatabasePath(backupFile, dbFile)) throw new Error('El respaldo es la propia base de datos.')
+  if (existsSync(dbFile)) consolidate(dbFile)
+  mkdirSync(safetyDir, { recursive: true })
+  let safetyCopy: string | null = null
+  if (existsSync(dbFile)) {
+    const d = new Date(now + LIMA_OFFSET_MS).toISOString()
+    safetyCopy = join(safetyDir, `antes-de-restaurar-${d.slice(0, 10)}_${d.slice(11, 13)}-${d.slice(14, 16)}-${d.slice(17, 19)}.db`)
+    copyDatabase(dbFile, safetyCopy)
+  }
+  const staged = `${dbFile}.restaurando`
+  rmSync(staged, { force: true })
+  copyDatabase(backupFile, staged)
+  for (const ext of ['-wal', '-shm', '-journal']) rmSync(`${dbFile}${ext}`, { force: true })
+  renameSync(staged, dbFile)
+  return { safetyCopy }
 }

@@ -25,8 +25,9 @@ import { registerCashHandlers } from './domains/cash/handlers'
 import { registerDashboardHandlers } from './domains/dashboard/handlers'
 import { registerReportHandlers } from './domains/reports/handlers'
 import { registerCloudHandlers, startCloudIfConfigured, stopCloud } from './domains/cloud/handlers'
-import { backupInProgress, registerBackupHandlers, startBackupScheduler, waitForBackups } from './domains/backup/handlers'
+import { backupInProgress, recoverInterruptedRestore, registerBackupHandlers, startBackupScheduler, waitForBackups } from './domains/backup/handlers'
 import { runSmokeTest } from './smoke'
+import { startAutoUpdates } from './updater'
 
 app.setAppUserModelId('pe.farmasys.app')
 
@@ -81,6 +82,7 @@ async function bootstrap(): Promise<void> {
   try {
     applySecurityPolicies()
 
+    recoverInterruptedRestore()
     const db = openDatabase(databasePath())
     setDb(db)
     const result = runMigrations(db, migrationsDir(), (tag) => join(backupsDir(), `${stamp()}-${tag}.db`))
@@ -117,6 +119,7 @@ async function bootstrap(): Promise<void> {
     else {
       startBackupScheduler()
       startCloudIfConfigured(db)
+      startAutoUpdates()
     }
   } catch (err) {
     log.error('Error al iniciar', err)
