@@ -369,3 +369,8 @@ Revisión normal (`review`) del diff.
 
 Segunda revisión: sin hallazgos.
 Total: 1 hallazgo, 1 corregido, 0 justificados. 1425 tests locales en verde (un timeout aislado de `demo-wipe` bajo carga, pasa al repetirlo).
+
+## 2026-11-26 · Logo oficial en ícono, instalador y pantallas
+
+Revisión normal (`review`): sin hallazgos. Typecheck y prueba de humo (con capturas) en verde.
+Total: 0 hallazgos.

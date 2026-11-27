@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, Info, LogIn, Pill } from 'lucide-react'
+import { Eye, EyeOff, Info, LogIn } from 'lucide-react'
+import { LogoMark, LogoWordmark } from '@/components/brand/Logo'
 import { call, errorMessage } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/input'
@@ -43,10 +44,10 @@ export default function LoginPage() {
     <div data-screen="login" className="flex h-screen items-start justify-center overflow-y-auto bg-background p-6">
       <div className="my-auto w-full max-w-md">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <div className="flex size-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-            <Pill className="size-9" />
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight">FarmaSys</h1>
+          <LogoMark className="size-20 drop-shadow-md" />
+          <h1 className="text-3xl">
+            <LogoWordmark />
+          </h1>
           <p className="text-muted-foreground">Ingrese con su usuario para empezar</p>
         </div>
 

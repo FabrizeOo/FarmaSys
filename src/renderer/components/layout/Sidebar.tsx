@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Pill } from 'lucide-react'
+import { LogoMark, LogoWordmark } from '@/components/brand/Logo'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/stores/session'
 import { NAV_ITEMS } from './nav'
@@ -10,10 +10,8 @@ export function Sidebar() {
   return (
     <aside className="flex w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex h-16 items-center gap-2.5 px-5">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-sidebar-active text-white">
-          <Pill className="size-5" />
-        </div>
-        <span className="text-lg font-bold tracking-tight text-white">FarmaSys</span>
+        <LogoMark />
+        <LogoWordmark onDark className="text-lg" />
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2" aria-label="Menú principal">
         {items.map(({ to, label, icon: Icon, shortcut }) => (

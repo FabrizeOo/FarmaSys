@@ -1,5 +1,5 @@
 # Configuración del instalador (fase 12): ícono, accesos directos y actualizaciones automáticas por GitHub Releases.
-# El ícono se genera con `node scripts/make-icon.mjs` (resources/icon.png).
+# Ícono: resources/icon.png, hecho a partir del logo oficial (resources/logo-original.png); ver DECISIONES.md.
 appId: pe.farmasys.app
 productName: FarmaSys
 copyright: FarmaSys

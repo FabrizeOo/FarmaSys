@@ -3,7 +3,8 @@ import { Controller, useForm, type FieldPath } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
-import { ArrowLeft, ArrowRight, Building2, Check, Cloud, FlaskConical, HardDrive, Pill, Receipt, ShieldCheck } from 'lucide-react'
+import { LogoMark, LogoWordmark } from '@/components/brand/Logo'
+import { ArrowLeft, ArrowRight, Building2, Check, Cloud, FlaskConical, HardDrive, Receipt, ShieldCheck } from 'lucide-react'
 import { setupInputSchema } from '@shared/setup'
 import { ApiError, call, errorMessage } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -68,11 +69,11 @@ function Welcome({ onStart, onJoin }: { onStart: () => void; onJoin: () => void 
   }
   return (
     <div className="grid gap-6 text-center">
-      <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-        <Pill className="size-9" />
-      </div>
+      <LogoMark className="mx-auto size-20 drop-shadow-md" />
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Bienvenido a FarmaSys</h1>
+        <h1 className="text-3xl font-bold tracking-tight">
+          Bienvenido a <LogoWordmark />
+        </h1>
         <p className="mt-2 text-muted-foreground">Configuremos su farmacia. Toma unos 3 minutos.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
