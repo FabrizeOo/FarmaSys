@@ -13,6 +13,7 @@ import type { CloudStatus } from '@shared/ipc/contract'
 import { reindexProduct } from '../products/service'
 import { verifyOwnPassword } from '../auth/service'
 import { needsSetup, withSetupLock } from '../setup/service'
+import { capLocalOnlyCredentials } from '../users/service'
 import {
   connectFirstPc,
   joinExisting,
@@ -106,6 +107,9 @@ export function setSecurityChangedHook(fn: () => void): void {
 /** Al arrancar la app: si esta PC ya está conectada, arranca la sincronización. */
 export function startCloudIfConfigured(db: Db): void {
   if (getMeta(db, 'nube.estado') !== 'conectada' || !isCaptureEnabled(db) || !config()) return
+  // PCs conectadas antes de esta versión: sus usuarios previos a la nube reciben 30 días desde hoy (una sola vez).
+  const capped = capLocalOnlyCredentials(db)
+  if (capped > 0) log.info(`Ingreso sin internet de ${capped} usuario(s) previos a la nube: ahora vence a los 30 días`)
   startRunner(db)
   log.info('Sincronización con la nube iniciada')
 }

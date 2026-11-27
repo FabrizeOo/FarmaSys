@@ -358,3 +358,14 @@ Codex revisó todo el proyecto (dinero e integridad en el punto de venta, seguri
 
 Ajuste de Claude a la corrección 1: la confirmación de series se guarda sin publicarse como operación (el servidor no la conoce); el correlativo corregido sube con la próxima venta.
 Total: 12 hallazgos, 12 corregidos, 0 justificados. 1424 tests locales, 29 contra Supabase real, prueba de humo y app empaquetada en verde.
+
+## 2026-11-26 · Decisiones del usuario: vencimiento de usuarios previos a la nube, solo 64 bits, repositorio de actualizaciones
+
+Revisión normal (`review`) del diff.
+
+| # | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| 1 | IMPORTANTE | El vencimiento se aplicaba antes de terminar la conexión a la nube: si quedaba a medias, pasado el plazo nadie (ni el administrador) podía entrar para reanudarla | Corregido: se aplica solo después de activar con éxito |
+
+Segunda revisión: sin hallazgos.
+Total: 1 hallazgo, 1 corregido, 0 justificados. 1425 tests locales en verde (un timeout aislado de `demo-wipe` bajo carga, pasa al repetirlo).

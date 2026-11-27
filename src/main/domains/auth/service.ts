@@ -212,7 +212,10 @@ export function login(db: Db, username: string, password: string, now = Date.now
     if (profile.active !== 1) throw new AppError('DESACTIVADO', 'Su usuario está desactivado. Consulte al administrador.')
     const cloud = isCloudMode(db)
     if (cloud && cred.valid_until < nowIso) {
-      throw new AppError('VENCIDO', 'Su acceso sin internet venció. Conéctese a internet para ingresar.')
+      throw new AppError(
+        'VENCIDO',
+        'Su acceso sin internet venció. Conéctese a internet para ingresar. Si ya tiene internet y no puede entrar, pida al administrador que restablezca su contraseña.'
+      )
     }
 
     const session = buildSession(db, profile, now, cloud)

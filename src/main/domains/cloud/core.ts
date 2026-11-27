@@ -8,6 +8,7 @@ import { setCaptureEnabled } from '../../sync/capture'
 import { PULL_ORDER, SyncEngine, type CloudCredentials, type PullScope } from '../../sync/engine'
 import { hashSecret, verifySecret } from '../auth/passwords'
 import { rebuildSearchIndex } from '../products/service'
+import { capLocalOnlyCredentials } from '../users/service'
 
 /**
  * Conexión de esta PC con Supabase (docs/SYNC_FASE10.md §5), sin dependencias de Electron (testeable contra la nube real).
@@ -237,6 +238,9 @@ export async function connectFirstPc(
     throw e
   }
   setMeta(db, 'nube.estado', 'conectada')
+  // Solo tras activar con éxito (si la conexión queda a medias, nadie debe quedar sin poder entrar para reanudarla):
+  // los usuarios creados antes de conectar dejan de tener ingreso sin internet sin vencimiento, 30 días desde ahora.
+  capLocalOnlyCredentials(db)
   return engine
 }
 

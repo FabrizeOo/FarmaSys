@@ -24,11 +24,11 @@ asarUnpack:
 npmRebuild: false
 icon: resources/icon.png
 # Actualizaciones automáticas (electron-updater): el workflow release.yml publica el instalador y latest.yml en el
-# release del tag. Defina GH_OWNER y GH_REPO (y GH_TOKEN para publicar) al compilar; ver README.md.
+# release del tag (repositorio público https://github.com/FabrizeOo/FarmaSys). GH_TOKEN solo para publicar; ver README.md.
 publish:
   provider: github
-  owner: ${env.GH_OWNER}
-  repo: ${env.GH_REPO}
+  owner: FabrizeOo
+  repo: FarmaSys
   releaseType: release
 win:
   icon: resources/icon.png

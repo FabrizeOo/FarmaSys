@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-  assertAdminRemains, createUser, ensureDefaultRoles, LOCAL_ONLY_VALID_UNTIL, resetUserPassword,
+  assertAdminRemains, capLocalOnlyCredentials, createUser, ensureDefaultRoles, LOCAL_ONLY_VALID_UNTIL, resetUserPassword,
   setUserPin, unlockUser, updateRole, updateUser
 } from '../../src/main/domains/users/service'
 import { completeSetup, needsSetup } from '../../src/main/domains/setup/service'
 import { login, verifyPin } from '../../src/main/domains/auth/service'
 import { seedDemoData } from '../../src/main/db/seed/seed'
 import { wipeDemoData } from '../../src/main/db/seed/wipe'
-import { getMeta, getSetting, setSetting } from '../../src/main/services/settings'
+import { getMeta, getSetting, setMeta, setSetting } from '../../src/main/services/settings'
 import type { Permission } from '../../src/shared/permissions'
 import { ADMIN_PERMISSIONS, AT, authDb, credential, NOW, PASSWORD, PIN, session, setupData, temporaryDb } from './helpers/auth-db'
 
@@ -117,6 +117,19 @@ describe('usuarios y roles: mantener acceso administrativo', () => {
     expect(credential(db(), id).password_hash).not.toBe(PASSWORD)
     await expect(login(db(), 'persona', PASSWORD, NOW)).resolves.toMatchObject({ userId: id, mustChangePassword: true })
     await expect(verifyPin(db(), id, PIN, NOW)).resolves.toBeUndefined()
+  })
+
+  it('al pasar a modo nube, los usuarios previos vencen a los 30 días y luego no entran sin internet', async () => {
+    const id = await createUser(db(), session(), { fullName: 'Previo Nube', username: 'previo', roleId: 'role-cashier', password: PASSWORD, pin: null, cqfp: null })
+    expect(capLocalOnlyCredentials(db(), NOW)).toBe(0) // sin nube no se toca nada
+    expect(credential(db(), id).valid_until).toBe(LOCAL_ONLY_VALID_UNTIL)
+    setMeta(db(), 'cloud_mode', '1')
+    const changed = capLocalOnlyCredentials(db(), NOW)
+    expect(changed).toBeGreaterThanOrEqual(1)
+    expect(credential(db(), id).valid_until).toBe(new Date(NOW + 30 * 86_400_000).toISOString())
+    expect(capLocalOnlyCredentials(db(), NOW + 86_400_000)).toBe(0) // idempotente: no reinicia el plazo
+    await expect(login(db(), 'previo', PASSWORD, NOW + 29 * 86_400_000)).resolves.toMatchObject({ userId: id })
+    await expect(login(db(), 'previo', PASSWORD, NOW + 31 * 86_400_000)).rejects.toMatchObject({ code: 'VENCIDO', message: expect.stringMatching(/restablezca su contraseña/) })
   })
 
   it('createUser rechaza nombre de usuario duplicado con CONFLICTO sin insertar nada', async () => {

@@ -55,11 +55,11 @@ npm run test:cloud
 
 ## Compilar y publicar actualizaciones
 
-**Windows 32 bits:** Electron retiró los binarios Windows de 32 bits desde la versión 44 (la app usa Electron 45), así que hoy solo se publica x64. La decisión de mantener o no 32 bits está pendiente (DECISIONES.md, fase 12). Véase el [aviso oficial de Electron](https://www.electronjs.org/docs/latest/breaking-changes#removed-windows-32-bit-ia32-and-linux-32-bit-arm-armv7l-support).
+**Windows 32 bits:** Electron retiró los binarios Windows de 32 bits desde la versión 44 (la app usa Electron 45), así que solo se publica x64: funciona en Windows 10 y 11 de 64 bits (Windows 11 solo existe en 64 bits). Decisión confirmada por el usuario (DECISIONES.md, 2026-11-26). Véase el [aviso oficial de Electron](https://www.electronjs.org/docs/latest/breaking-changes#removed-windows-32-bit-ia32-and-linux-32-bit-arm-armv7l-support).
+
+Las actualizaciones se publican en el repositorio público [FabrizeOo/FarmaSys](https://github.com/FabrizeOo/FarmaSys) (fijo en `electron-builder.yml`).
 
 ```powershell
-$env:GH_OWNER = 'ORGANIZACION_O_USUARIO'
-$env:GH_REPO = 'REPOSITORIO'
 npm run dist:win
 ```
 

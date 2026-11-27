@@ -20,6 +20,19 @@ export function newCredentialValidUntil(db: Db, now = Date.now()): string {
   return new Date(now + getSetting<number>(db, 'auth.offline_dias', 30) * 86_400_000).toISOString()
 }
 
+/**
+ * Al pasar a modo nube, las credenciales "solo local" (sin vencimiento) pasan a vencer en `auth.offline_dias` desde
+ * ahora, igual que las demás (decisión del usuario, 2026-11-26). Idempotente: solo toca las que siguen sin vencimiento.
+ * Devuelve cuántas cambió.
+ */
+export function capLocalOnlyCredentials(db: Db, now = Date.now()): number {
+  if (getMeta(db, 'cloud_mode') !== '1') return 0
+  const at = new Date(now).toISOString()
+  return db.$client
+    .prepare('UPDATE local_credentials SET valid_until = ?, updated_at = ? WHERE valid_until = ?')
+    .run(newCredentialValidUntil(db, now), at, LOCAL_ONLY_VALID_UNTIL).changes
+}
+
 const DEFAULT_DISCOUNT_BP: Record<string, number> = { admin: 10_000, quimico: 2_000, cajero: 500, almacenero: 0 }
 
 /** Permisos sin los cuales nadie podría volver a administrar el sistema. */

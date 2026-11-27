@@ -12,7 +12,7 @@ Los datos de ejemplo sirven para practicar. No registre ventas reales mientras e
 
 Escriba su usuario y contraseña. Si recibió una contraseña temporal, el programa le pedirá cambiarla. No comparta su contraseña ni su PIN. Cierre su sesión al terminar el turno.
 
-En una computadora nueva de una farmacia conectada a la nube, el primer ingreso necesita internet. Después puede ingresar sin conexión durante el plazo permitido por el administrador (normalmente 30 días). Si se bloquea por intentos fallidos, espere el plazo indicado o avise al administrador.
+En una computadora nueva de una farmacia conectada a la nube, el primer ingreso necesita internet. Después puede ingresar sin conexión durante el plazo permitido por el administrador (normalmente 30 días). Cada vez que ingresa con internet, el plazo vuelve a empezar. Los usuarios que ya existían antes de conectar la farmacia a la nube también tienen 30 días: si su acceso vence y no puede entrar aunque tenga internet, pida al administrador que restablezca su contraseña (Configuración → Usuarios) con internet. Si se bloquea por intentos fallidos, espere el plazo indicado o avise al administrador.
 
 ## Vender
 
