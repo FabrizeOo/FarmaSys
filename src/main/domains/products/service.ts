@@ -78,6 +78,8 @@ export function ftsQuery(q: string): string | null {
 // ---------- Lectura ----------
 
 interface RowSql {
+  matched_unit_id?: string | null
+  exact?: number
   id: string
   internal_code: string
   name: string
@@ -124,6 +126,8 @@ const ROW_SELECT = `
 function mapRow(r: RowSql): ProductRow {
   return {
     id: r.id,
+    matchedUnitId: r.matched_unit_id ?? null,
+    exactCodeMatch: r.exact === 1,
     internalCode: r.internal_code,
     name: r.name,
     dci: r.dci,
@@ -192,7 +196,9 @@ export function searchProducts(db: Db, ctx: ViewContext, s: ProductSearch): Prod
            UNION ALL SELECT id, 1, 0 FROM products WHERE internal_code = @q COLLATE NOCASE
            UNION ALL SELECT product_id, 0, bm25(products_fts, 0, 10.0, 5.0, 2.0, 1.0) FROM products_fts WHERE products_fts MATCH @fts
          ), best AS (SELECT id, MAX(exact) AS exact, MIN(CASE WHEN exact = 0 THEN rank END) AS rank FROM hits GROUP BY id)
-         SELECT * FROM (${ROW_SELECT}${extra}) r JOIN best ON best.id = r.id
+         SELECT r.*, best.exact, (SELECT b.unit_id FROM product_barcodes b
+           WHERE b.product_id = r.id AND b.barcode = @q AND b.deleted_at IS NULL LIMIT 1) AS matched_unit_id
+         FROM (${ROW_SELECT}${extra}) r JOIN best ON best.id = r.id
          ORDER BY best.exact DESC, best.rank, r.name LIMIT @limit`
       )
       .all(params) as RowSql[]

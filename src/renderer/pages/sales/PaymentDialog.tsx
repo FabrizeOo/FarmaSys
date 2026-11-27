@@ -13,6 +13,7 @@ import {
 } from '@shared/sales'
 import { call, errorMessage } from '@/lib/api'
 import { centsToInput, formatMoney, parsePriceInput } from '@/lib/format'
+import { sessionGuard } from '@/stores/session'
 import { useCart } from '@/stores/cart'
 import { requestApproval } from '@/components/auth/ApprovalDialog'
 import { Button } from '@/components/ui/button'
@@ -53,6 +54,7 @@ export function PaymentDialog({ preview, onClose, onDone }: { preview: CartPrevi
   const setRxField = <K extends keyof PrescriptionInput>(k: K, v: PrescriptionInput[K]) => setRx((p) => ({ ...p, [k]: v }))
 
   const confirm = async () => {
+    const current = sessionGuard()
     setError(null)
     if (amounts.some((a) => a === null || a <= 0)) return setError('Revise los montos de pago.')
     if (rows.filter((r) => r.method === 'efectivo').length > 1) return setError('Registre el efectivo en una sola línea de pago.')
@@ -72,16 +74,17 @@ export function PaymentDialog({ preview, onClose, onDone }: { preview: CartPrevi
     let discountApprovalId: string | null = null
     if (preview.needsDiscountApproval) {
       const a = await requestApproval('venta.descuento', discountApprovalPayload({ lines, globalDiscountCents: cart.globalDiscountCents }), `Descuento de ${formatMoney(preview.discountCents)}`)
-      if (!a) return
+      if (!current() || !a) return
       discountApprovalId = a.approvalId
     }
     let controlledApprovalId: string | null = null
     if (preview.needsControlledApproval) {
       const a = await requestApproval('venta.controlado', controlledApprovalPayload({ lines, prescription }, preview.controlledProductIds), 'Venta de producto controlado')
-      if (!a) return
+      if (!current() || !a) return
       controlledApprovalId = a.approvalId
     }
 
+    if (!current()) return
     const hasSavedCustomer = !!cart.customer?.id
     const input: SaleInput = {
       opId: cart.opId,
@@ -102,7 +105,8 @@ export function PaymentDialog({ preview, onClose, onDone }: { preview: CartPrevi
     }
     setBusy(true)
     try {
-      onDone(await call('sales.register', input))
+      const sale = await call('sales.register', input)
+      if (current()) onDone(sale)
     } catch (e) {
       setError(errorMessage(e))
     } finally {

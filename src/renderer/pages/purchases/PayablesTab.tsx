@@ -67,6 +67,7 @@ export function PayablesTab() {
 }
 
 function PayDialog({ payable, onClose, onPaid }: { payable: Payable; onClose: () => void; onPaid: (rows: Payable[]) => void }) {
+  const [opId] = useState(() => crypto.randomUUID())
   const [amount, setAmount] = useState(centsToInput(payable.balanceCents))
   const [method, setMethod] = useState<PaymentMethod>('transferencia')
   const [reference, setReference] = useState('')
@@ -78,7 +79,7 @@ function PayDialog({ payable, onClose, onPaid }: { payable: Payable; onClose: ()
     const cents = parsePriceInput(amount)
     if (cents === null || cents <= 0) return setError('Monto inválido.')
     if (cents > payable.balanceCents) return setError(`El saldo es ${formatMoney(payable.balanceCents)}.`)
-    const parsed = payablePaymentInputSchema.safeParse({ payableId: payable.id, amountCents: cents, method, reference: reference.trim() || null, paidAt })
+    const parsed = payablePaymentInputSchema.safeParse({ opId, payableId: payable.id, amountCents: cents, method, reference: reference.trim() || null, paidAt })
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Revise los datos.')
     setBusy(true)
     try {

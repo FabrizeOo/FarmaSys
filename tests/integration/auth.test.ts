@@ -165,6 +165,8 @@ const configInputs = {
   'demo.wipe': { confirmation: 'BORRAR DATOS DE PRUEBA' },
   'security.get': undefined,
   'security.update': { inactivityMinutes: 0, lockoutMinutes: 5 },
+  'einvoice.seriesReview': undefined,
+  'einvoice.confirmSeries': { series: [] },
   'einvoice.config': undefined,
   'einvoice.saveConfig': { mode: 'simulado', solUser: null, solPassword: null, certificatePassword: null, deadlineDays: 3 },
   'einvoice.loadCertificate': undefined,

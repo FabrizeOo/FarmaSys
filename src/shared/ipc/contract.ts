@@ -547,6 +547,8 @@ export const ipcContract = {
   'customers.save': channel<Customer | null>()(customerInputSchema, 'clientes.editar'),
 
   // Facturación electrónica (SUNAT)
+  'einvoice.seriesReview': channel<import('../sales').SeriesReview>()(z.undefined(), 'config.editar', CFG),
+  'einvoice.confirmSeries': channel<import('../sales').SeriesReview>()(z.object({ series: z.array(z.object({ id: idSchema, nextNumber: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) })) }), 'config.editar', CFG),
   'einvoice.config': channel<SunatConfig>()(z.undefined(), 'config.ver', CFG),
   'einvoice.saveConfig': channel<SunatConfig>()(sunatConfigInputSchema, 'config.editar', CFG),
   'einvoice.loadCertificate': channel<SunatConfig>()(z.undefined(), 'config.editar', CFG),

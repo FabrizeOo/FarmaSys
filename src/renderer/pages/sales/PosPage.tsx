@@ -6,8 +6,9 @@ import type { ProductRow } from '@shared/catalog'
 import { SALE_DOC_TYPES, type CartPreview, type CashSessionInfo, type HeldSale, type SaleDetail, type SaleDocType } from '@shared/sales'
 import { call, errorMessage } from '@/lib/api'
 import { centsToInput, formatDate, formatMoney, formatQty, parsePriceInput } from '@/lib/format'
+import { sessionGuard, useSession } from '@/stores/session'
 import { useCart, type CartLine } from '@/stores/cart'
-import { productLabel, useProductSearch } from '@/components/products/ProductPicker'
+import { looksLikeCode, resolveProductCode, productLabel, useProductSearch } from '@/components/products/ProductPicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -22,18 +23,22 @@ import { SalesTodayTab } from './SalesTodayTab'
 type Tab = 'vender' | 'ventas'
 
 export default function PosPage() {
+  const session = useSession((s) => s.session)
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab | null) ?? 'vender'
   const [cash, setCash] = useState<CashSessionInfo | null | undefined>(undefined)
 
   useEffect(() => {
+    const current = sessionGuard()
+    setCash(undefined)
     call('cash.current')
-      .then(setCash)
+      .then((c) => current() && setCash(c))
       .catch((e) => {
+        if (!current()) return
         setCash(null)
         toast.error(errorMessage(e))
       })
-  }, [])
+  }, [session?.userId])
 
   const tabs: TabItem<Tab>[] = [
     { id: 'vender', label: 'Vender' },
@@ -43,7 +48,7 @@ export default function PosPage() {
   return (
     <div className="grid gap-4">
       <Tabs label="Secciones del punto de venta" tabs={tabs} value={tab} onChange={(id) => setParams({ tab: id })} />
-      {tab === 'ventas' ? <SalesTodayTab /> : cash ? <Register /> : <OpenCash onOpened={setCash} />}
+      {tab === 'ventas' ? <SalesTodayTab /> : cash ? <Register key={session?.userId} /> : <OpenCash onOpened={setCash} />}
     </div>
   )
 }
@@ -62,34 +67,38 @@ function Register() {
   // Vista previa calculada en el proceso main (precios, IGV, stock FEFO): la pantalla no decide importes.
   useEffect(() => {
     let cancelled = false
+    const current = sessionGuard()
     const lines = cart.lines.map((l) => ({ productId: l.productId, unitId: l.unitId, qtyUnits: l.qty, lineDiscountCents: l.discountCents }))
     call('sales.preview', { docType: cart.docType, lines, globalDiscountCents: cart.globalDiscountCents })
-      .then((p) => !cancelled && setPreview(p))
-      .catch((e) => !cancelled && toast.error(errorMessage(e)))
+      .then((p) => !cancelled && current() && setPreview(p))
+      .catch((e) => !cancelled && current() && toast.error(errorMessage(e)))
     return () => {
       cancelled = true
     }
   }, [cart.lines, cart.docType, cart.globalDiscountCents])
 
   useEffect(() => {
-    call('sales.held').then(setHeld).catch(() => undefined)
+    const current = sessionGuard()
+    call('sales.held').then((h) => current() && setHeld(h)).catch(() => undefined)
   }, [])
   useEffect(() => setActive(0), [q])
 
   const addProduct = useCallback(
     async (p: ProductRow) => {
+      const current = sessionGuard()
       setQ('')
       try {
         const d = await call('products.get', { id: p.id })
+        if (!current()) return
         const units = d.units.filter((u) => u.active && u.priceCents > 0)
-        const unit = units.find((u) => u.isDefault) ?? units[0]
+        const unit = p.matchedUnitId ? units.find((u) => u.id === p.matchedUnitId) : units.find((u) => u.isDefault) ?? units[0]
         if (!unit) return toast.error(`${p.name} no tiene precio de venta.`)
         const cheaper = d.equivalents.filter((e) => e.sellableBase > 0 && e.basePriceCents < p.basePriceCents).slice(0, 3)
         cart.add({ productId: p.id, name: productLabel(p), units, unitId: unit.id, qty: 1, discountCents: 0, cheaper })
       } catch (e) {
-        toast.error(errorMessage(e))
+        if (current()) toast.error(errorMessage(e))
       } finally {
-        searchRef.current?.focus()
+        if (current()) searchRef.current?.focus()
       }
     },
     [cart]
@@ -97,29 +106,41 @@ function Register() {
 
   const hold = async () => {
     if (cart.lines.length === 0) return
+    const current = sessionGuard()
     try {
       const label = cart.customer?.name ?? `Venta ${new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}`
       const lines = cart.lines.map((l) => ({ productId: l.productId, unitId: l.unitId, qtyUnits: l.qty, lineDiscountCents: l.discountCents }))
-      setHeld(await call('sales.hold', { label, payload: { docType: cart.docType, customerId: cart.customer?.id ?? null, lines, globalDiscountCents: cart.globalDiscountCents } }))
+      const updated = await call('sales.hold', { label, payload: { docType: cart.docType, customerId: cart.customer?.id || null, customer: cart.customer, lines, globalDiscountCents: cart.globalDiscountCents } })
+      if (!current()) return
+      setHeld(updated)
       cart.clear()
       toast.success('Venta puesta en espera (F10)')
     } catch (e) {
-      toast.error(errorMessage(e))
+      if (current()) toast.error(errorMessage(e))
     }
   }
 
   const resume = async (h: HeldSale) => {
     if (cart.lines.length > 0) return toast.error('Termine o ponga en espera la venta actual antes de retomar otra.')
+    const current = sessionGuard()
     try {
+      const customer = h.payload.customer ?? null
+      if (!customer && h.payload.customerId) {
+        toast.error('Esta venta antigua no contiene los datos del cliente. Se conserva en espera para evitar perderlos.')
+        return
+      }
+      if (!current()) return
       const lines: CartLine[] = []
       for (const l of h.payload.lines) {
         const d = await call('products.get', { id: l.productId })
+        if (!current()) return
         lines.push({ key: crypto.randomUUID(), productId: d.id, name: productLabel(d), units: d.units.filter((u) => u.active && u.priceCents > 0), unitId: l.unitId, qty: l.qtyUnits, discountCents: l.lineDiscountCents, cheaper: [] })
       }
-      cart.load({ docType: h.payload.docType, customer: null, lines, globalDiscountCents: h.payload.globalDiscountCents })
-      setHeld(await call('sales.deleteHeld', { id: h.id }))
+      cart.load({ docType: h.payload.docType, customer, lines, globalDiscountCents: h.payload.globalDiscountCents })
+      const updated = await call('sales.deleteHeld', { id: h.id })
+      if (current()) setHeld(updated)
     } catch (e) {
-      toast.error(errorMessage(e))
+      if (current()) toast.error(errorMessage(e))
     }
   }
 
@@ -152,8 +173,15 @@ function Register() {
     else if (e.key === 'ArrowUp') setActive((a) => Math.max(a - 1, 0))
     else if (e.key === 'Enter') {
       e.preventDefault()
-      const pick = rows[active]
-      if (pick) void addProduct(pick)
+      if (looksLikeCode(q)) {
+        const current = sessionGuard()
+        void resolveProductCode(q).then((p) => {
+          if (p && current()) void addProduct(p.exactCodeMatch ? p : rows[active] ?? p)
+        }).catch((e) => current() && toast.error(errorMessage(e)))
+      } else {
+        const pick = rows[active]
+        if (pick) void addProduct(pick)
+      }
     } else if (e.key === 'Escape') setQ('')
   }
 

@@ -263,6 +263,7 @@ export const heldSaleInputSchema = z.object({
   payload: z.object({
     docType: z.enum(Object.keys(SALE_DOC_TYPES) as [SaleDocType, ...SaleDocType[]]),
     customerId: id.nullable(),
+    customer: customerInputSchema.and(z.object({ id: z.string().max(64) })).nullable().optional(),
     lines: z.array(saleLineInputSchema).max(200),
     globalDiscountCents: cents
   })
@@ -345,4 +346,10 @@ export function sunatQrText(p: {
     p.customerDocNumber || '-',
     p.hash ?? ''
   ].join('|') + '|'
+}
+
+
+export interface SeriesReview {
+  required: boolean
+  series: { id: string; docType: string; series: string; nextNumber: number; lastNumber: number; lastIssuedAt: string | null }[]
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import type { ProductRow } from '@shared/catalog'
+import { sessionGuard, useSession } from '@/stores/session'
 import { call } from '@/lib/api'
 import { formatQty } from '@/lib/format'
 import { Input } from '@/components/ui/input'
@@ -8,30 +9,39 @@ import { cn } from '@/lib/utils'
 
 /** Busca productos mientras se escribe (nombre, DCI, laboratorio o código de barras). */
 export function useProductSearch(q: string, opts: { limit?: number; delay?: number } = {}): { rows: ProductRow[]; loading: boolean } {
-  const [rows, setRows] = useState<ProductRow[]>([])
+  const [result, setResult] = useState<{ query: string; rows: ProductRow[]; current: () => boolean }>({ query: '', rows: [], current: () => false })
   const [loading, setLoading] = useState(false)
+  const session = useSession((s) => s.session)
   const limit = opts.limit ?? 20
   const delay = opts.delay ?? 150
   useEffect(() => {
     let cancelled = false
+    const current = sessionGuard()
     const text = q.trim()
-    if (!text) {
-      setRows([])
-      return
-    }
-    setLoading(true)
+    setLoading(!!text)
+    if (!text) return
     const id = window.setTimeout(() => {
       call('products.search', { q: text, limit })
-        .then((r) => !cancelled && setRows(r))
-        .catch(() => !cancelled && setRows([]))
-        .finally(() => !cancelled && setLoading(false))
+        .then((rows) => !cancelled && current() && setResult({ query: text, rows, current }))
+        .catch(() => !cancelled && current() && setResult({ query: text, rows: [], current }))
+        .finally(() => !cancelled && current() && setLoading(false))
     }, delay)
     return () => {
       cancelled = true
       window.clearTimeout(id)
     }
-  }, [q, limit, delay])
-  return { rows, loading }
+  }, [q, limit, delay, session])
+  return { rows: result.query === q.trim() && result.current() ? result.rows : [], loading }
+}
+
+/** Una entrada sin espacios puede ser un codigo interno o del lector. */
+export function looksLikeCode(q: string): boolean {
+  return /^[0-9A-Za-z._-]+$/.test(q.trim())
+}
+
+export async function resolveProductCode(q: string): Promise<ProductRow | undefined> {
+  const rows = await call('products.search', { q: q.trim(), limit: 20 })
+  return rows.find((p) => p.exactCodeMatch) ?? (!/\d/.test(q) ? rows[0] : undefined)
 }
 
 export function productLabel(p: Pick<ProductRow, 'name' | 'concentration' | 'dosageForm'>): string {
@@ -56,6 +66,8 @@ export function ProductPicker({
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const { rows, loading } = useProductSearch(q)
+  const queryRef = useRef(q)
+  queryRef.current = q
   const boxRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => setActive(0), [rows])
@@ -109,9 +121,15 @@ export function ProductPicker({
           } else if (e.key === 'ArrowUp') {
             e.preventDefault()
             setActive((a) => Math.max(a - 1, 0))
-          } else if (e.key === 'Enter' && rows[active]) {
+          } else if (e.key === 'Enter') {
             e.preventDefault()
-            choose(rows[active])
+            if (looksLikeCode(q)) {
+              const text = q
+              const current = sessionGuard()
+              void resolveProductCode(text).then((p) => {
+                if (p && current() && queryRef.current === text) choose(p.exactCodeMatch ? p : rows[active] ?? p)
+              }).catch(() => undefined)
+            } else if (rows[active]) choose(rows[active])
           } else if (e.key === 'Escape') setOpen(false)
         }}
       />

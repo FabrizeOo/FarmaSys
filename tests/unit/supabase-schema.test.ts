@@ -103,8 +103,14 @@ it('cada operación sincronizable existe en el contrato IPC o es de sistema, y s
 
 it('la migración espejo de Supabase coincide con el esquema local', () => {
   const sql = generate()
-  if (process.env['GEN_SUPABASE'] === '1') writeFileSync(FILE, sql, 'utf8')
-  expect(readFileSync(FILE, 'utf8').replaceAll('\r\n', '\n')).toBe(sql)
+  const currentFile = join(import.meta.dirname, '../fixtures/supabase-current.sql')
+  if (process.env['GEN_SUPABASE'] === '1') writeFileSync(currentFile, sql, 'utf8')
+  const baseline = readFileSync(FILE, 'utf8').replaceAll('\r\n', '\n')
+  const delta = readFileSync(join(import.meta.dirname, '../../supabase/migrations/20261126000100_payable_op_id.sql'), 'utf8').replaceAll('\r\n', '\n')
+  expect(delta).toBe('ALTER TABLE public.payable_payments ADD COLUMN op_id text;\nCREATE UNIQUE INDEX payable_payments_op_id_uq ON public.payable_payments (op_id);\n')
+  const composed = baseline.replace('CREATE TABLE public.payable_payments (\n', 'CREATE TABLE public.payable_payments (\n  op_id text,\n').replace('ALTER TABLE public.payable_payments ENABLE', 'CREATE UNIQUE INDEX payable_payments_op_id_uq ON public.payable_payments (op_id);\nALTER TABLE public.payable_payments ENABLE')
+  expect(composed).toBe(sql)
+  expect(readFileSync(currentFile, 'utf8').replaceAll('\r\n', '\n')).toBe(sql)
 })
 
 it('toda tabla sincronizable tiene id, branch_id, fechas y borrado lógico', () => {

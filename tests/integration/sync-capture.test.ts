@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase } from '../../src/main/db/client'
@@ -150,7 +151,7 @@ describe('captura local: contratos e invariantes adversariales', () => {
     const p = purchaseFixture()
     const purchaseId = seed(() => registerPurchase(db(), session(), p.input, { canEditPrices: true }, when))
     const payableId = (sql().prepare('SELECT id FROM payables WHERE purchase_id = ?').get(purchaseId) as { id: string }).id
-    await op('payables.pay', () => registerPayment(db(), session(), { payableId, amountCents: 100, method: 'transferencia', reference: null, paidAt: '2026-11-13' }, when))
+    await op('payables.pay', () => registerPayment(db(), session(), { opId: randomUUID(), payableId, amountCents: 100, method: 'transferencia', reference: null, paidAt: '2026-11-13' }, when))
     expectAllowed(last(), 'payables.pay')
     expect(tables()).toEqual(expect.arrayContaining(['payable_payments', 'audit_log']))
   })

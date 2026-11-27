@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { CUSTOMER_DOC_TYPES, customerInputSchema, type Customer, type CustomerDocType, type CustomerInput } from '@shared/sales'
 import { call, errorMessage } from '@/lib/api'
-import { useCan } from '@/stores/session'
+import { sessionGuard, useCan } from '@/stores/session'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Field, Input, NativeSelect } from '@/components/ui/input'
@@ -25,11 +25,13 @@ export function CustomerDialog({ onClose, onPick }: { onClose: () => void; onPic
   const set = <K extends keyof CustomerInput>(k: K, v: CustomerInput[K]) => setForm((f) => ({ ...f, [k]: v }))
 
   const save = async () => {
+    const current = sessionGuard()
     const parsed = customerInputSchema.safeParse(form)
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Revise los datos.')
     try {
       // Sin permiso de clientes o sin documento, el cliente se usa solo en esta venta (no se guarda).
       const saved = canEdit ? await call('customers.save', parsed.data) : null
+      if (!current()) return
       onPick(saved ?? { ...parsed.data, id: '' })
     } catch (e) {
       toast.error(errorMessage(e))

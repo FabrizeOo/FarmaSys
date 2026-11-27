@@ -187,6 +187,9 @@ export interface ProductUnitInfo {
 }
 
 export interface ProductRow {
+  /** Unidad del codigo de barras exacto; null/ausente usa la predeterminada. */
+  matchedUnitId?: string | null
+  exactCodeMatch?: boolean
   id: string
   internalCode: string
   name: string

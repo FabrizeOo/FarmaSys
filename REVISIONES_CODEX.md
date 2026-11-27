@@ -336,3 +336,25 @@ Revisión: 2 hallazgos (autorrevisión de Codex), 2 corregidos, 0 justificados. 
 
 Actualizaciones y publicación: sin hallazgos. Instalador x64 generado (135 MB) y la app empaquetada pasa la prueba de humo.
 Total: 5 hallazgos, 5 corregidos, 0 justificados.
+
+## 2026-11-26 · Revisión final de todo el proyecto (CLAUDE.md §11.7)
+
+Codex revisó todo el proyecto (dinero e integridad en el punto de venta, seguridad de la app, tareas en segundo plano). Verificó sin hallazgos: cálculos enteros de dinero e IGV (10 000 combinaciones de afectaciones y descuentos), pagos mixtos y vuelto, límite de descuento por rol, FEFO y bloqueo de vencidos, reversión al lote original, idempotencia del cobro, validaciones DNI/RUC, caja abierta del usuario, endurecimiento de Electron, IPC, preload y safeStorage.
+
+| # | Severidad | Hallazgo | Corrigió | Estado |
+|---|---|---|---|---|
+| 1 | CRÍTICO | Restaurar un respaldo permitía repetir números de comprobante | Codex | Corregido: tras restaurar se bloquean boletas/facturas/NC hasta que un administrador confirme el siguiente número de cada serie (Configuración → SUNAT, auditado) |
+| 2 | CRÍTICO | Una exportación podía sobrescribir la base activa | Claude | Corregido en `saveWithDialog` (todas las exportaciones) |
+| 3 | CRÍTICO | Escanear el código de una caja cobraba una tableta | Codex | Corregido: el código conserva su unidad |
+| 4 | CRÍTICO | La nota de crédito tomaba el ambiente SUNAT actual | Codex | Corregido: hereda proveedor y ambiente del original |
+| 5 | CRÍTICO | El Kardex con costos se guardaba tras vencer la sesión | Claude | Corregido: revalidación tras armarlo y tras el diálogo |
+| 6 | CRÍTICO | Reintentar un abono a proveedor lo duplicaba | Codex | Corregido: `op_id` con índice único (migración local y de Supabase, aplicada al proyecto de pruebas) |
+| 7 | IMPORTANTE | Dos PCs podían enviar el mismo comprobante a SUNAT | Claude | Corregido: con nube, solo la PC emisora lo envía |
+| 8 | IMPORTANTE | Restaurar cerraba la base con un envío a SUNAT en curso | Claude | Corregido: se detiene la cola y se espera el envío |
+| 9 | IMPORTANTE | Enter tomaba resultados de una búsqueda anterior | Codex | Corregido |
+| 10 | IMPORTANTE | Cargar el certificado continuaba tras vencer el modo configuración | Claude | Corregido: revalidación y transacción |
+| 11 | IMPORTANTE | Retomar una venta en espera perdía el cliente | Codex | Corregido |
+| 12 | IMPORTANTE | El carrito pasaba de un usuario a otro | Codex | Corregido: se limpia al cambiar o cerrar la sesión |
+
+Ajuste de Claude a la corrección 1: la confirmación de series se guarda sin publicarse como operación (el servidor no la conoce); el correlativo corregido sube con la próxima venta.
+Total: 12 hallazgos, 12 corregidos, 0 justificados. 1424 tests locales, 29 contra Supabase real, prueba de humo y app empaquetada en verde.

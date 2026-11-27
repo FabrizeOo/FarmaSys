@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   annulPurchase, getPurchase, listPayables, listPurchases, listSuppliers, previewPurchase,
@@ -43,7 +44,7 @@ describe('compras y proveedores: integración adversarial independiente', () => 
   const detail = (id: string, withCosts = true) => getPurchase(db(), 'branch', id, withCosts)
   const query = { supplierId: null, from: null, to: null, limit: 100 }
   const pay = (payableId: string, amountCents: number, patch: Partial<PayablePaymentInput> = {}) => registerPayment(db(), session(),
-    payablePaymentInputSchema.parse({ payableId, amountCents, method: 'transferencia', reference: 'OP-123', paidAt: TODAY, ...patch }), NOW)
+    payablePaymentInputSchema.parse({ opId: randomUUID(), payableId, amountCents, method: 'transferencia', reference: 'OP-123', paidAt: TODAY, ...patch }), NOW)
   const credit = (patch: Partial<PurchaseInput> = {}) => input({ paymentCondition: 'credito', dueDate: '2026-11-20', ...patch })
   const authorize = (purchaseId: string, reason = 'Error de digitación') => approve(db(), 'compra.anular', purchaseAnnulApprovalPayload({ purchaseId, reason }))
   const snapshot = () => ({
@@ -59,6 +60,20 @@ describe('compras y proveedores: integración adversarial independiente', () => 
   }
   const purchaseLot = (purchaseId: string, lineNo = 1) => (sql().prepare('SELECT lot_id FROM purchase_items WHERE purchase_id = ? AND line_no = ?')
     .get(purchaseId, lineNo) as { lot_id: string }).lot_id
+
+
+  it('opId de abono devuelve el mismo pago incluso sin saldo y rechaza cambios', () => {
+    register(credit())
+    const pa = listPayables(db(), 'branch', false, TODAY)[0]!
+    const data: PayablePaymentInput = { opId: randomUUID(), payableId: pa.id, amountCents: pa.balanceCents, method: 'transferencia', reference: null, paidAt: TODAY }
+    const id = registerPayment(db(), session(), data, NOW)
+    expect(registerPayment(db(), session(), data, NOW + 1000)).toBe(id)
+    expect(sql().prepare('SELECT COUNT(*) AS n FROM payable_payments').get()).toEqual({ n: 1 })
+    for (const patch of [{ amountCents: 1 }, { reference: 'otra' }, { method: 'efectivo' as const }, { paidAt: '2026-11-12' }, { payableId: 'otro' }]) {
+      expect(() => registerPayment(db(), session(), { ...data, ...patch }, NOW)).toThrow(/otros datos/)
+    }
+    expect(() => registerPayment(db(), session('owner', { branchId: 'other' }), data, NOW)).toThrow(/otros datos/)
+  })
 
   beforeEach(async () => {
     f = await authDb()
@@ -320,7 +335,7 @@ describe('compras y proveedores: integración adversarial independiente', () => 
     const pa = listPayables(db(), 'branch', false, TODAY)[0]!
     rejectsWithoutWriting(() => pay(pa.id, 100, { paidAt: '2026-11-14' }), 'VALIDACION')
     rejectsWithoutWriting(() => registerPayment(db(), session(), {
-      payableId: pa.id, amountCents: 100, method: 'efectivo', reference: null, paidAt: '2026-11-14'
+      opId: randomUUID(), payableId: pa.id, amountCents: 100, method: 'efectivo', reference: null, paidAt: '2026-11-14'
     }, Date.parse('2026-11-14T00:30:00.000Z')), 'VALIDACION')
   })
 
@@ -428,7 +443,7 @@ describe('compras y proveedores: integración adversarial independiente', () => 
     expect(listPayables(db(), 'other', true, TODAY)).toEqual([])
     const pa = listPayables(db(), 'branch', false, TODAY)[0]!
     rejectsWithoutWriting(() => registerPayment(db(), session('owner', { branchId: 'other' }), {
-      payableId: pa.id, amountCents: 100, method: 'efectivo', reference: null, paidAt: TODAY
+      opId: randomUUID(), payableId: pa.id, amountCents: 100, method: 'efectivo', reference: null, paidAt: TODAY
     }, NOW), 'NO_ENCONTRADO')
   })
 

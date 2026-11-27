@@ -101,7 +101,7 @@ export async function reportsDb() {
     })
     const validId = registerPurchase(db, session(), data('1'), { canEditPrices: false }, NOW)
     const payable = sql.prepare('SELECT id FROM payables WHERE purchase_id = ?').get(validId) as { id: string }
-    registerPayment(db, session(), { payableId: payable.id, amountCents: 380, method: 'transferencia', reference: 'P-1', paidAt: '2026-11-13' }, NOW + 1000)
+    registerPayment(db, session(), { opId: randomUUID(), payableId: payable.id, amountCents: 380, method: 'transferencia', reference: 'P-1', paidAt: '2026-11-13' }, NOW + 1000)
     const voidId = registerPurchase(db, session(), data('2'), { canEditPrices: false }, NOW)
     const reason = 'Comprobante duplicado'
     const approvalId = await approve(db, 'compra.anular', purchaseAnnulApprovalPayload({ purchaseId: voidId, reason }), session(), NOW + 2000)

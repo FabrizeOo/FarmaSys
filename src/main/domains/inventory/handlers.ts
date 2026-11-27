@@ -1,4 +1,5 @@
 import { getDb } from '../../db/client'
+import { assertSessionStill } from '../../session-guard'
 import { handle } from '../../ipc/registry'
 import { getSetting } from '../../services/settings'
 import { limaDate } from '@shared/dates'
@@ -33,11 +34,15 @@ export function registerInventoryHandlers(): void {
   handle('inventory.exportKardex', async (q, ctx) => {
     const s = sessionOf(ctx)
     const db = getDb()
-    const page = kardex(db, s.branchId, q, s.permissions.has('costos.ver'))
+    const costs = s.permissions.has('costos.ver')
+    const page = kardex(db, s.branchId, q, costs)
     const pharmacyName = getSetting<string>(db, 'nombre_comercial', '') || getSetting<string>(db, 'razon_social', 'Farmacia')
     const data = await buildKardexWorkbook(page, { pharmacyName, generatedAt: new Date().toISOString() })
     const safeName = page.productName.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60).trim()
-    return saveWithDialog(ctx, `Kardex ${safeName} ${limaDate()}.xlsx`, data)
+    // El Excel lleva costos si el usuario los ve: se revalida la sesión tras armarlo y tras el diálogo.
+    const still = () => assertSessionStill(s, { permissions: costs ? ['costos.ver'] : [] })
+    still()
+    return saveWithDialog(ctx, `Kardex ${safeName} ${limaDate()}.xlsx`, data, undefined, still)
   })
 
   handle('inventory.adjust', (input, ctx) => registerAdjustment(getDb(), sessionOf(ctx), input))

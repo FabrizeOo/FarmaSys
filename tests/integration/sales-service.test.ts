@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-  currentCashSession, openCashSession, previewCart, registerSale, voidSale, getSale, listSales,
+  seriesReview, confirmSeries, currentCashSession, openCashSession, previewCart, registerSale, voidSale, getSale, listSales,
   searchCustomers, saveCustomer, holdSale, listHeld, deleteHeld, issuerInfo, assertCanView
 } from '../../src/main/domains/sales/service'
 import { averageCostMicro, lotBalance } from '../../src/main/domains/inventory/ledger'
@@ -58,6 +58,40 @@ describe('POS: integración independiente y adversarial', () => {
     move(db(), id, lot(db(), id), 100, 500_000)
     return line({ productId: id, unitId: unit.id })
   }
+
+
+  it('restauración bloquea comprobantes y NC hasta confirmar todas las series sin retroceder', async () => {
+    cash()
+    const id = register(input({ docType: 'boleta' }))
+    const approvalId = await authorizeVoid(id)
+    sql().prepare("INSERT INTO local_meta VALUES ('series.verificar', '1', ?)").run(AT)
+    expect(() => register(input({ docType: 'boleta' }))).toThrow(/administrador/)
+    expect(() => voidSale(db(), session(), { saleId: id, reason: 'Error de digitación', approvalId }, when + 1)).toThrow(/administrador/)
+    register(input()) // nota interna permitida
+    const review = seriesReview(db())
+    expect(review.required).toBe(true)
+    expect(review.series.find(s => s.docType === 'boleta')?.lastNumber).toBe(1)
+    expect(() => confirmSeries(db(), session(), [])).toThrow()
+    expect(() => confirmSeries(db(), session(), review.series.map(s => ({ id: s.id, nextNumber: 1 })))).toThrow()
+    expect(seriesReview(db()).required).toBe(true)
+    confirmSeries(db(), session(), review.series.map(s => ({ id: s.id, nextNumber: Math.max(20, s.lastNumber + 1) })))
+    expect(seriesReview(db()).required).toBe(false)
+    expect(detail(register(input({ docType: 'boleta' }))).number).toBe(20)
+    expect(sql().prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'series.confirmar'").get()).toEqual({ n: 1 })
+  })
+
+  it.each([
+    ['simulado', 'simulado', 'beta', 'sunat_produccion'],
+    ['sunat_beta', 'sunat', 'beta', 'sunat_produccion'],
+    ['sunat_produccion', 'sunat', 'produccion', 'simulado']
+  ])('NC hereda proveedor y ambiente original %s pese a cambio de modo', async (mode, provider, environment, changed) => {
+    cash()
+    setSetting(db(), 'sunat_modo', mode)
+    const id = register(input({ docType: 'boleta' }))
+    setSetting(db(), 'sunat_modo', changed)
+    voidSale(db(), session(), { saleId: id, reason: 'Error de digitación', approvalId: await authorizeVoid(id) }, when + 1)
+    expect(sql().prepare("SELECT e.provider, e.environment FROM einvoice_documents e JOIN sales s ON s.id=e.sale_id WHERE s.ref_sale_id=?").get(id)).toEqual({ provider, environment })
+  })
 
   beforeEach(async () => {
     f = await salesDb()

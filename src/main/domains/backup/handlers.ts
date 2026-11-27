@@ -2,6 +2,7 @@ import { app, dialog, shell } from 'electron'
 import { basename, join } from 'node:path'
 import { closeDb } from '../../db/client'
 import { stopCloud } from '../cloud/handlers'
+import { stopEInvoiceWorker } from '../einvoice/queue'
 import { getDb } from '../../db/client'
 import { handle, type HandlerContext } from '../../ipc/registry'
 import { readdirSync } from 'node:fs'
@@ -232,6 +233,7 @@ export function registerBackupHandlers(): void {
     timer = null
     try {
       await waitForBackups()
+      await stopEInvoiceWorker()
       await stopCloud()
       await heavyWorker.terminate().catch(() => undefined)
       assertSameSession(s)

@@ -4,6 +4,8 @@ import { basename } from 'node:path'
 import { getDb } from '../../db/client'
 import { handle, type HandlerContext } from '../../ipc/registry'
 import { AppError } from '@shared/errors'
+import { databasePath } from '../../paths'
+import { isLiveDatabasePath } from '../../services/backup'
 import type { Session } from '../../session'
 import { buildProductTemplate, parseProductWorkbook } from './excel'
 import { applyImport, discardImport, storePreview } from './import'
@@ -33,6 +35,10 @@ export async function saveWithDialog(
   const opts = { defaultPath: defaultName, filters: [filter] }
   const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
   if (res.canceled || !res.filePath) return { saved: false, path: null }
+  // Nunca se escribe sobre la base de datos ni sus archivos (un PDF encima de la base la destruiría).
+  if (isLiveDatabasePath(res.filePath, databasePath())) {
+    throw new AppError('REGLA_NEGOCIO', 'Esa es la carpeta de datos del sistema. Guarde el archivo en otra carpeta (por ejemplo, Documentos).')
+  }
   beforeWrite?.()
   try {
     await writeFile(res.filePath, data)

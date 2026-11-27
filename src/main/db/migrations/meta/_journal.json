@@ -57,6 +57,13 @@
       "when": 1795154866280,
       "tag": "0007_captura_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795600000000,
+      "tag": "0008_payable_op_id",
+      "breakpoints": true
     }
   ]
 }

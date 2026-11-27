@@ -121,6 +121,7 @@ export const payables = sqliteTable(
 )
 
 export const payablePayments = sqliteTable('payable_payments', {
+  opId: text(),
   ...commonColumns(),
   payableId: text()
     .notNull()
@@ -132,4 +133,4 @@ export const payablePayments = sqliteTable('payable_payments', {
   userId: text()
     .notNull()
     .references(() => profiles.id)
-})
+}, (t) => [uniqueIndex('payable_payments_op_id_uq').on(t.opId)])

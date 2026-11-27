@@ -1,4 +1,7 @@
+import { withoutCapture } from '../../sync/capture'
+import { seriesReview, confirmSeries } from '../sales/service'
 import { readFile } from 'node:fs/promises'
+import { assertSessionStill } from '../../session-guard'
 import { basename } from 'node:path'
 import { app, BrowserWindow, dialog } from 'electron'
 import { AppError } from '@shared/errors'
@@ -27,6 +30,10 @@ function config(): SunatConfig {
 
 export function registerEInvoiceHandlers(): void {
   const providers = configuredProviders({ db: getDb(), dataDir: app.getPath('userData'), readSecret: key => getSecret(getDb(), key) })
+  handle('einvoice.seriesReview', () => seriesReview(getDb()))
+  // Corrección local tras restaurar: no se publica como operación (el servidor no la conoce); el correlativo
+  // corregido sube con la próxima venta y el servidor nunca lo deja bajar.
+  handle('einvoice.confirmSeries', (input, ctx) => withoutCapture(() => confirmSeries(getDb(), sessionOf(ctx), input.series)))
   handle('einvoice.config', () => config())
 
   handle('einvoice.saveConfig', (input, ctx) => {
@@ -65,10 +72,14 @@ export function registerEInvoiceHandlers(): void {
     if (res.canceled || !res.filePaths[0]) return config()
     const data = await readFile(res.filePaths[0])
     if (data.length > 50_000) throw new AppError('VALIDACION', 'El archivo no parece un certificado digital (es muy grande).')
+    // El diálogo pudo quedar abierto mucho tiempo: misma sesión, con permiso y modo configuración vigentes.
+    assertSessionStill(s, { permissions: ['config.editar'], configMode: true })
     const db = getDb()
-    setSecret(db, 'sunat_certificado', data)
-    setSetting(db, 'sunat_certificado_nombre', basename(res.filePaths[0]))
-    writeAudit(db, { userId: s.userId, action: 'sunat.certificado', entity: 'settings', entityId: 'sunat', after: { name: basename(res.filePaths[0]) } })
+    db.$client.transaction(() => {
+      setSecret(db, 'sunat_certificado', data)
+      setSetting(db, 'sunat_certificado_nombre', basename(res.filePaths[0]!))
+      writeAudit(db, { userId: s.userId, action: 'sunat.certificado', entity: 'settings', entityId: 'sunat', after: { name: basename(res.filePaths[0]!) } })
+    })()
     return config()
   })
 

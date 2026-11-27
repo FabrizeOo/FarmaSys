@@ -9,6 +9,8 @@ import { Field, Input, NativeSelect } from '@/components/ui/input'
 
 /** Conexión con SUNAT (SEE del contribuyente, sin PSE/OSE de pago) e impresora de tickets. */
 export function SunatSection() {
+  const [review, setReview] = useState<import('@shared/sales').SeriesReview | null>(null)
+  const [numbers, setNumbers] = useState<Record<string, string>>({})
   const [cfg, setCfg] = useState<SunatConfig | null>(null)
   const [mode, setMode] = useState<SunatMode>('simulado')
   const [solUser, setSolUser] = useState('')
@@ -28,6 +30,7 @@ export function SunatSection() {
     setCertPassword('')
   }
   useEffect(() => {
+    call('einvoice.seriesReview').then(r => { setReview(r); setNumbers(Object.fromEntries(r.series.map(s => [s.id, String(Math.max(s.nextNumber, s.lastNumber + 1))]))) }).catch(e => toast.error(errorMessage(e)))
     call('einvoice.config').then(apply).catch((e) => toast.error(errorMessage(e)))
     call('printing.config')
       .then((p) => {
@@ -61,6 +64,22 @@ export function SunatSection() {
   if (!cfg) return null
   return (
     <div className="grid gap-5">
+      {review?.required && <Card>
+        <CardHeader><CardTitle>Verificar series después de restaurar</CardTitle>
+          <CardDescription>La emisión de boletas, facturas y notas de crédito está bloqueada. Compruebe el Último número utilizado en SUNAT y en las otras computadoras, y confirme el siguiente de cada serie.</CardDescription></CardHeader>
+        <CardContent className="grid gap-3">
+          {review.series.map(s => <Field key={s.id} label={`${s.docType}: ${s.series}. Último número conocido: ${s.lastNumber} (${s.lastIssuedAt ?? 'sin ventas'})`} htmlFor={`series-${s.id}`}>
+            <Input id={`series-${s.id}`} type="number" min={s.lastNumber + 1} value={numbers[s.id] ?? ''} onChange={e => setNumbers(v => ({ ...v, [s.id]: e.target.value }))} />
+          </Field>)}
+          <Button disabled={busy} onClick={async () => {
+            setBusy(true)
+            try {
+              setReview(await call('einvoice.confirmSeries', { series: review.series.map(s => ({ id: s.id, nextNumber: Number(numbers[s.id]) })) }))
+              toast.success('Series confirmadas. Emisión habilitada.')
+            } catch (e) { toast.error(errorMessage(e)) } finally { setBusy(false) }
+          }}>Confirmar todos los siguientes números</Button>
+        </CardContent>
+      </Card>}
       <Card>
         <CardHeader>
           <CardTitle>Conexión con SUNAT</CardTitle>

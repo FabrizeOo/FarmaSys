@@ -206,6 +206,7 @@ export const PAYMENT_METHODS = { efectivo: 'Efectivo', transferencia: 'Transfere
 export type PaymentMethod = keyof typeof PAYMENT_METHODS
 
 export const payablePaymentInputSchema = z.object({
+  opId: z.string().uuid(),
   payableId: id,
   amountCents: z.number().int().min(1, 'Ingrese el monto').max(1_000_000_000),
   method: z.enum(Object.keys(PAYMENT_METHODS) as [PaymentMethod, ...PaymentMethod[]]),

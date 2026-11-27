@@ -266,5 +266,11 @@ export function swapDatabase(
   copyDatabase(backupFile, staged)
   for (const ext of ['-wal', '-shm', '-journal']) rmSync(`${dbFile}${ext}`, { force: true })
   renameSync(staged, dbFile)
+  const restored = new Database(dbFile)
+  try {
+    restored.prepare("INSERT INTO local_meta (key, value, updated_at) VALUES ('series.verificar', '1', ?) ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = excluded.updated_at").run(new Date(now).toISOString())
+  } finally {
+    restored.close()
+  }
   return { safetyCopy }
 }

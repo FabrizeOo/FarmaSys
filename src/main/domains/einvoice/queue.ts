@@ -1,5 +1,6 @@
 import type { Db } from '../../db/client'
-import { runOp } from '../../sync/capture'
+import { isCaptureEnabled, runOp } from '../../sync/capture'
+import { getInstallation } from '../../services/installation'
 import type { EInvoiceSummary } from '@shared/einvoice'
 import { SimulatedProvider, SunatDirectProvider, type EInvoiceProvider, type SunatDependencies } from './provider'
 
@@ -35,7 +36,14 @@ export function configuredProviders(deps: SunatDependencies): ProviderFactory {
  * Envía los comprobantes pendientes (o sin respuesta) cuyo reintento ya venció. Cada documento se marca "enviando"
  * antes de llamar al proveedor, así dos procesos no lo envían a la vez. Nunca lanza: los errores quedan en last_error.
  */
-export async function processQueue(db: Db, providers: ProviderFactory = defaultProviders, now = Date.now(), limit = 20): Promise<number> {
+export async function processQueue(
+  db: Db,
+  providers: ProviderFactory = defaultProviders,
+  now = Date.now(),
+  limit = 20,
+  /** Con nube: solo la PC que emitió el comprobante lo envía (dos PCs nunca envían el mismo). */
+  onlyTerminalId: string | null = null
+): Promise<number> {
   const sql = db.$client
   const nowIso = new Date(now).toISOString()
   const rows = sql
@@ -43,6 +51,7 @@ export async function processQueue(db: Db, providers: ProviderFactory = defaultP
       `SELECT e.id, e.sale_id, e.doc_key, e.provider, e.environment, e.attempts, s.doc_type, s.series, s.number, s.issue_date
        FROM einvoice_documents e JOIN sales s ON s.id = e.sale_id
        WHERE e.status IN ('pendiente', 'incierto') AND e.deleted_at IS NULL AND (e.next_attempt_at IS NULL OR e.next_attempt_at <= ?)
+         AND (? IS NULL OR s.terminal_id = ?)
          AND (s.doc_type <> 'nota_credito' OR EXISTS (
            SELECT 1 FROM einvoice_documents original
            WHERE original.sale_id = COALESCE(s.ref_sale_id, (SELECT v.sale_id FROM sale_voids v WHERE v.credit_note_sale_id = s.id))
@@ -50,7 +59,7 @@ export async function processQueue(db: Db, providers: ProviderFactory = defaultP
          ))
        ORDER BY CASE WHEN s.doc_type = 'nota_credito' THEN 1 ELSE 0 END, e.next_attempt_at, e.created_at LIMIT ?`
     )
-    .all(nowIso, limit) as QueueRow[]
+    .all(nowIso, onlyTerminalId, onlyTerminalId, limit) as QueueRow[]
   let processed = 0
   for (const r of rows) {
     // Una NC nunca adelanta al original: un timeout del original debe poder recuperarse antes.
@@ -116,6 +125,19 @@ export function einvoiceSummary(db: Db, branchId: string, now = Date.now()): EIn
 
 let timer: NodeJS.Timeout | null = null
 let running = false
+let current: Promise<void> | null = null
+let stopped = false
+
+/**
+ * Detiene el envío en segundo plano y espera el envío en curso (p. ej. antes de restaurar un respaldo):
+ * la respuesta de SUNAT se guarda antes de cerrar la base.
+ */
+export async function stopEInvoiceWorker(): Promise<void> {
+  stopped = true
+  if (timer) clearInterval(timer)
+  timer = null
+  await current?.catch(() => undefined)
+}
 
 /** Envío en segundo plano cada 30 s; nunca bloquea la interfaz ni la venta. */
 export function startEInvoiceWorker(getDb: () => Db, providers: ProviderFactory = defaultProviders): void {
@@ -124,14 +146,19 @@ export function startEInvoiceWorker(getDb: () => Db, providers: ProviderFactory 
   const system = { opType: 'sistema.einvoice', authorId: null, terminalId: null }
   void runOp(getDb(), system, () => recoverInFlight(getDb()))
   const tick = async () => {
-    if (running) return
+    if (running || stopped) return
     running = true
+    let done!: () => void
+    current = new Promise<void>((r) => (done = r))
     try {
-      await runOp(getDb(), system, () => processQueue(getDb(), providers))
+      const db = getDb()
+      await runOp(db, system, () => processQueue(db, providers, Date.now(), 20, isCaptureEnabled(db) ? getInstallation(db).terminalId : null))
     } catch {
       // Se reintenta en el siguiente ciclo.
     } finally {
       running = false
+      done()
+      current = null
     }
   }
   timer = setInterval(() => void tick(), 30_000)

@@ -281,6 +281,9 @@ export function saveCustomer(db: Db, session: Session, input: CustomerInput, at:
 // ---------- Series ----------
 
 function nextNumber(db: Db, terminalId: string, docType: string): { series: string; number: number } {
+  if (docType !== 'nota_venta' && (db.$client.prepare("SELECT value FROM local_meta WHERE key = 'series.verificar'").get() as { value: string } | undefined)?.value === '1') {
+    throw new AppError('REGLA_NEGOCIO', 'Respaldo restaurado: un administrador debe confirmar el siguiente número de cada serie en Configuración > SUNAT antes de emitir comprobantes o notas de crédito.')
+  }
   const row = db.$client
     .prepare(
       `UPDATE document_series SET next_number = next_number + 1, updated_at = ?
@@ -294,7 +297,7 @@ function nextNumber(db: Db, terminalId: string, docType: string): { series: stri
 
 const SUNAT_DOC_CODE: Record<string, string> = { factura: '01', boleta: '03', nota_credito: '07' }
 
-function queueEinvoice(db: Db, sale: { id: string; docType: string; series: string; number: number; issueDate: string; branchId: string }, content: unknown, at: string): string {
+function queueEinvoice(db: Db, sale: { id: string; docType: string; series: string; number: number; issueDate: string; branchId: string }, content: unknown, at: string, original?: { provider: string; environment: string }): string {
   const ruc = getSetting<string>(db, 'ruc', '')
   const mode = getSetting<string>(db, 'sunat_modo', 'simulado')
   const id = newId()
@@ -311,8 +314,8 @@ function queueEinvoice(db: Db, sale: { id: string; docType: string; series: stri
       sale.id,
       `${ruc}-${SUNAT_DOC_CODE[sale.docType]}-${sale.series}-${sale.number}`,
       createHash('sha256').update(canonicalJson(content)).digest('hex'),
-      mode === 'simulado' ? 'simulado' : 'sunat',
-      mode === 'sunat_produccion' ? 'produccion' : 'beta',
+      original?.provider ?? (mode === 'simulado' ? 'simulado' : 'sunat'),
+      original?.environment ?? (mode === 'sunat_produccion' ? 'produccion' : 'beta'),
       at,
       // Plazo de envío configurable (por defecto 3 días calendario): ver PENDIENTES_NORMATIVOS.md.
       // Fin del día de Lima (UTC−5) guardado en UTC, comparable como texto con el resto de fechas ISO.
@@ -637,6 +640,8 @@ export function voidSale(db: Db, session: Session, input: SaleVoidInput, now = D
     // Comprobante electrónico: se emite una nota de crédito (motivo 01, anulación de la operación).
     let creditNoteId: string | null = null
     if (s.doc_type === 'boleta' || s.doc_type === 'factura') {
+      const original = sql.prepare('SELECT provider, environment FROM einvoice_documents WHERE sale_id = ?').get(s.id) as { provider: string; environment: string } | undefined
+      if (!original) throw new AppError('REGLA_NEGOCIO', 'No se encontró el ambiente del comprobante original.')
       creditNoteId = newId()
       const { series, number } = nextNumber(db, terminalId, s.doc_type === 'boleta' ? 'nota_credito_boleta' : 'nota_credito_factura')
       sql
@@ -660,7 +665,7 @@ export function voidSale(db: Db, session: Session, input: SaleVoidInput, now = D
              igv_rate_bp, sale_condition FROM sale_items WHERE sale_id = ?`
         )
         .run(at, at, creditNoteId, s.id)
-      queueEinvoice(db, { id: creditNoteId, docType: 'nota_credito', series, number, issueDate: today, branchId: session.branchId }, { ref: s.id, reason: input.reason }, at)
+      queueEinvoice(db, { id: creditNoteId, docType: 'nota_credito', series, number, issueDate: today, branchId: session.branchId }, { ref: s.id, reason: input.reason }, at, original)
     }
 
     sql
@@ -827,4 +832,30 @@ export function holdSale(db: Db, session: Session, input: HeldSaleInput, now = D
 export function deleteHeld(db: Db, session: Session, id: string): HeldSale[] {
   db.$client.prepare('DELETE FROM held_sales WHERE id = ? AND terminal_id = ? AND user_id = ?').run(id, session.terminalId ?? '', session.userId)
   return listHeld(db, session)
+}
+
+
+export function seriesReview(db: Db): import('@shared/sales').SeriesReview {
+  const rows = db.$client.prepare(`SELECT d.id, d.doc_type AS docType, d.series, d.next_number AS nextNumber,
+    COALESCE(MAX(s.number), 0) AS lastNumber, MAX(s.issued_at) AS lastIssuedAt
+    FROM document_series d LEFT JOIN sales s ON s.series = d.series
+      AND s.doc_type = CASE WHEN d.doc_type LIKE 'nota_credito_%' THEN 'nota_credito' ELSE d.doc_type END
+    WHERE d.deleted_at IS NULL AND d.doc_type != 'nota_venta' GROUP BY d.id ORDER BY d.series`).all() as import('@shared/sales').SeriesReview['series']
+  return { required: (db.$client.prepare("SELECT value FROM local_meta WHERE key = 'series.verificar'").get() as { value: string } | undefined)?.value === '1', series: rows }
+}
+
+export function confirmSeries(db: Db, session: Session, values: { id: string; nextNumber: number }[]): import('@shared/sales').SeriesReview {
+  return db.$client.transaction(() => {
+    const before = seriesReview(db)
+    if (values.length !== before.series.length || new Set(values.map(v => v.id)).size !== values.length) throw new AppError('VALIDACION', 'Confirme todas las series.')
+    const at = new Date().toISOString()
+    for (const row of before.series) {
+      const value = values.find(v => v.id === row.id)
+      if (!value || !Number.isSafeInteger(value.nextNumber) || value.nextNumber < row.lastNumber + 1) throw new AppError('VALIDACION', `El siguiente número de ${row.series} debe ser al menos ${row.lastNumber + 1}.`)
+      db.$client.prepare('UPDATE document_series SET next_number = ?, updated_at = ? WHERE id = ?').run(value.nextNumber, at, row.id)
+    }
+    db.$client.prepare("DELETE FROM local_meta WHERE key = 'series.verificar'").run()
+    writeAudit(db, { userId: session.userId, action: 'series.confirmar', entity: 'document_series', entityId: 'restauracion', before, after: values, at })
+    return seriesReview(db)
+  })()
 }

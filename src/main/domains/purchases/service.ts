@@ -636,10 +636,17 @@ export function listPayables(db: Db, branchId: string, includePaid: boolean, tod
     .filter((p) => includePaid || p.balanceCents > 0)
 }
 
-export function registerPayment(db: Db, session: Session, input: PayablePaymentInput, now = Date.now()): void {
+export function registerPayment(db: Db, session: Session, input: PayablePaymentInput, now = Date.now()): string {
   const at = new Date(now).toISOString()
   const sql = db.$client
-  sql.transaction(() => {
+  return sql.transaction(() => {
+    const existing = sql.prepare('SELECT * FROM payable_payments WHERE op_id = ?').get(input.opId) as Record<string, unknown> | undefined
+    if (existing) {
+      if (existing.branch_id !== session.branchId || existing.user_id !== session.userId || existing.payable_id !== input.payableId || existing.amount_cents !== input.amountCents || existing.method !== input.method || existing.reference !== input.reference || existing.paid_at !== input.paidAt) {
+        throw new AppError('REGLA_NEGOCIO', 'Este identificador de pago ya fue utilizado con otros datos.')
+      }
+      return existing.id as string
+    }
     const pa = sql
       .prepare(
         `SELECT pa.id, pa.total_cents, COALESCE((SELECT SUM(amount_cents) FROM payable_payments pp WHERE pp.payable_id = pa.id AND pp.deleted_at IS NULL), 0) AS paid
@@ -653,10 +660,11 @@ export function registerPayment(db: Db, session: Session, input: PayablePaymentI
     const id = newId()
     sql
       .prepare(
-        `INSERT INTO payable_payments (id, branch_id, created_at, updated_at, payable_id, amount_cents, method, reference, paid_at, user_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO payable_payments (id, branch_id, created_at, updated_at, payable_id, amount_cents, method, reference, paid_at, user_id, op_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(id, session.branchId, at, at, pa.id, input.amountCents, input.method, input.reference, input.paidAt, session.userId)
+      .run(id, session.branchId, at, at, pa.id, input.amountCents, input.method, input.reference, input.paidAt, session.userId, input.opId)
     writeAudit(db, { userId: session.userId, action: 'compra.pago', entity: 'payable_payments', entityId: id, after: input, at })
+    return id
   })()
 }

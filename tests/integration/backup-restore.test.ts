@@ -42,6 +42,9 @@ describe('restauración de respaldos', () => {
 
     const { safetyCopy } = swapDatabase(dbFile, backup.path, join(dir, 'respaldos', 'antes-de-restaurar'))
     expect(meta(dbFile)).toBe('antes')
+    const restored = openDatabase(dbFile)
+    expect(restored.$client.prepare("SELECT value FROM local_meta WHERE key = 'series.verificar'").get()).toEqual({ value: '1' })
+    restored.$client.close()
     expect(safetyCopy).not.toBeNull()
     expect(meta(safetyCopy!)).toBe('despues')
     expect(existsSync(`${dbFile}.restaurando`)).toBe(false)
