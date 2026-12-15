@@ -171,3 +171,12 @@ Formato: fecha — decisión — motivo.
 
 ### Restauración: confirmación de series (PLAN §1.4)
 Toda restauración marca `local_meta.series.verificar=1`. Hasta confirmar todas las series en configuración (permiso `config.editar`), se bloquean boletas, facturas y NC; las notas de venta internas siguen disponibles. La confirmación es transaccional, auditada y exige al menos MAX(number)+1 incluyendo ventas anuladas. El administrador debe consultar SUNAT y otras computadoras para cubrir comprobantes posteriores al respaldo. Con nube conectada se mantiene este mismo bloqueo y confirmación manual; la reconciliación automática con el servidor queda pendiente.
+
+
+### Consulta de DNI (RENIEC) y RUC (SUNAT) — 2026-12-14
+- Servicio **apiperu.dev** (`GET /api/dni/{n}` y `/api/ruc/{n}` con `Authorization: Bearer`), elegido por el usuario. Se llama solo desde el proceso main (`src/main/domains/doclookup`); la interfaz nunca ve el token.
+- El token **no va en el código ni en el instalador**: el administrador lo ingresa en Configuración › SUNAT e impresora y se guarda cifrado con safeStorage (`secreto.apiperu_token`), por PC y sin sincronizar (igual que la clave SOL). En multi-PC hay que ingresarlo en cada computadora.
+- Autocompleta nombre y dirección al completar un DNI (8 dígitos) o RUC válido en el diálogo de cliente, o al buscar un número que no está registrado localmente. Los clientes ya guardados tienen prioridad y no gastan consultas. Sin internet o sin token, el formulario sigue funcionando a mano (local-first).
+- RUC no ACTIVO / no HABIDO se muestra como advertencia, no bloquea la venta (decisión del contador).
+- Nombre de persona en orden "NOMBRES APELLIDOS" para la boleta.
+

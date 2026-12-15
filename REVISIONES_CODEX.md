@@ -374,3 +374,21 @@ Total: 1 hallazgo, 1 corregido, 0 justificados. 1425 tests locales en verde (un 
 
 Revisión normal (`review`): sin hallazgos. Typecheck y prueba de humo (con capturas) en verde.
 Total: 0 hallazgos.
+
+## 2026-12-14 · POS: selector de unidad y consulta DNI/RUC (apiperu.dev)
+
+Tests delegados a Codex (`task`): `tests/unit/doclookup.test.ts`, 65 casos (formatos reales, errores HTTP, timeout, esquemas). Revisados e integrados.
+
+Revisión normal (`review`), 5 rondas:
+1. IMPORTANTE · Auditoría del token generaba una operación de sincronización desconocida para el servidor → corregido: el token es secreto por PC, su auditoría queda local (`withoutCapture`).
+2. IMPORTANTE · Al cambiar de documento se conservaban nombre/dirección del cliente anterior → corregido (`setDoc` limpia datos al cambiar de DNI/RUC completo).
+3. IMPORTANTE · Consultaba la API sin revisar clientes locales (gasto y sobrescritura de datos guardados) → corregido: primero cliente registrado.
+4. IMPORTANTE · Corregir un dígito dejaba el formulario vacío → corregido con cache por documento.
+5. IMPORTANTE · Respuestas de búsqueda obsoletas cambiaban el documento → corregido (bandera de cancelación).
+6. IMPORTANTE · La respuesta pisaba ediciones manuales hechas durante la consulta → corregido (solo campos sin tocar).
+7. IMPORTANTE · Búsqueda parcial impedía autocompletar si había coincidencias no exactas → corregido (coincidencia exacta de tipo y número).
+8. IMPORTANTE · Búsqueda pendiente pisaba el formulario editado → corregido (se compara el formulario al inicio).
+9. IMPORTANTE · Nombre armado podía superar 200 caracteres del formulario → corregido y test ajustado.
+Ronda 5: sin hallazgos. Typecheck y 1498 tests en verde.
+Total: 9 hallazgos, 9 corregidos, 0 justificados.
+

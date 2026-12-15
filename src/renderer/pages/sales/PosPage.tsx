@@ -246,7 +246,7 @@ function Register() {
                       {v?.saleCondition === 'receta' && <Badge variant="warning" className="ml-2">Receta</Badge>}
                       {v?.saleCondition === 'controlado' && <Badge variant="destructive" className="ml-2">Controlado</Badge>}
                     </p>
-                    <NativeSelect aria-label="Unidad" className="w-40" value={l.unitId} onChange={(e) => cart.update(l.key, { unitId: e.target.value })}>
+                    <NativeSelect aria-label="Unidad" className="w-auto min-w-[12rem] max-w-full" value={l.unitId} onChange={(e) => cart.update(l.key, { unitId: e.target.value })}>
                       {l.units.map((u) => (
                         <option key={u.id} value={u.id}>
                           {u.name} · {formatMoney(u.priceCents)}

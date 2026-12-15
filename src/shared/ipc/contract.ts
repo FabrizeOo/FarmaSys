@@ -40,6 +40,7 @@ import {
 import { dashboardQuerySchema, type DashboardBranch, type DashboardData } from '../dashboard'
 import { reportExportSchema, reportQuerySchema, type ReportCatalogItem, type ReportDoc, type ReportFilterOptions } from '../reports'
 import { sunatConfigInputSchema, type EInvoiceSummary, type SunatConfig } from '../einvoice'
+import { docLookupConfigInputSchema, docLookupInputSchema, type DocLookupConfig, type DocLookupResult } from '../doclookup'
 import {
   cartPreviewInputSchema,
   cashOpenInputSchema,
@@ -545,6 +546,10 @@ export const ipcContract = {
   'sales.deleteHeld': channel<HeldSale[]>()(z.object({ id: idSchema }), 'ventas.registrar'),
   'customers.search': channel<Customer[]>()(z.object({ q: z.string().max(60) }), 'ventas.registrar'),
   'customers.save': channel<Customer | null>()(customerInputSchema, 'clientes.editar'),
+  // Consulta de DNI (RENIEC) / RUC (SUNAT) por internet para autocompletar al cliente
+  'doclookup.query': channel<DocLookupResult>()(docLookupInputSchema, 'ventas.registrar'),
+  'doclookup.config': channel<DocLookupConfig>()(z.undefined(), 'config.ver', CFG),
+  'doclookup.saveConfig': channel<DocLookupConfig>()(docLookupConfigInputSchema, 'config.editar', CFG),
 
   // Facturación electrónica (SUNAT)
   'einvoice.seriesReview': channel<import('../sales').SeriesReview>()(z.undefined(), 'config.editar', CFG),

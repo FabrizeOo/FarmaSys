@@ -169,6 +169,8 @@ const configInputs = {
   'einvoice.confirmSeries': { series: [] },
   'einvoice.config': undefined,
   'einvoice.saveConfig': { mode: 'simulado', solUser: null, solPassword: null, certificatePassword: null, deadlineDays: 3 },
+  'doclookup.config': undefined,
+  'doclookup.saveConfig': { token: null },
   'einvoice.loadCertificate': undefined,
   'printing.config': undefined,
   'printing.save': { printer: null },

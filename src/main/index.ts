@@ -24,6 +24,7 @@ import { registerEInvoiceHandlers } from './domains/einvoice/handlers'
 import { registerCashHandlers } from './domains/cash/handlers'
 import { registerDashboardHandlers } from './domains/dashboard/handlers'
 import { registerReportHandlers } from './domains/reports/handlers'
+import { registerDocLookupHandlers } from './domains/doclookup/handlers'
 import { registerCloudHandlers, startCloudIfConfigured, stopCloud } from './domains/cloud/handlers'
 import { backupInProgress, recoverInterruptedRestore, registerBackupHandlers, startBackupScheduler, waitForBackups } from './domains/backup/handlers'
 import { runSmokeTest } from './smoke'
@@ -113,6 +114,7 @@ async function bootstrap(): Promise<void> {
     registerReportHandlers()
     registerBackupHandlers()
     registerCloudHandlers()
+    registerDocLookupHandlers()
     registerIpc(isTrustedSender)
     const win = createMainWindow()
     if (SMOKE_TEST) runSmokeTest(win)

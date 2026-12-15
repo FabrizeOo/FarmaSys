@@ -153,6 +153,56 @@ export function SunatSection() {
       <Button size="lg" className="justify-self-start" disabled={busy} onClick={() => void save()}>
         Guardar
       </Button>
+      <DocLookupCard />
     </div>
+  )
+}
+
+/** Token del servicio de consulta DNI (RENIEC) / RUC (SUNAT): se guarda cifrado en esta PC. */
+function DocLookupCard() {
+  const [hasToken, setHasToken] = useState<boolean | null>(null)
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    call('doclookup.config').then((c) => setHasToken(c.hasToken)).catch((e) => toast.error(errorMessage(e)))
+  }, [])
+  const save = async (value: string | null) => {
+    setBusy(true)
+    try {
+      const c = await call('doclookup.saveConfig', { token: value })
+      setHasToken(c.hasToken)
+      setToken('')
+      toast.success(value ? 'Token guardado. La consulta de DNI/RUC está activa.' : 'Token eliminado.')
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          Consulta de DNI y RUC {hasToken !== null && <Badge variant={hasToken ? 'success' : 'muted'}>{hasToken ? 'Activa' : 'Sin configurar'}</Badge>}
+        </CardTitle>
+        <CardDescription>
+          Al escribir un DNI o RUC en la venta se completan el nombre y la dirección del cliente (servicio apiperu.dev). Requiere internet; sin conexión se escriben a mano.
+          El token se guarda cifrado solo en esta computadora.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+        <Field label={hasToken ? 'Nuevo token (deje vacío para conservar el actual)' : 'Token (Bearer)'} htmlFor="dl-token">
+          <Input id="dl-token" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
+        </Field>
+        <Button disabled={busy || token.trim().length < 20} onClick={() => void save(token.trim())}>
+          Guardar token
+        </Button>
+        {hasToken && (
+          <Button variant="outline" disabled={busy} onClick={() => window.confirm('¿Quitar el token? La consulta de DNI/RUC dejará de funcionar.') && void save(null)}>
+            Quitar
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   )
 }
