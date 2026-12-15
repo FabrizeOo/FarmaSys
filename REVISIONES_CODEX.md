@@ -409,3 +409,10 @@ Revisión normal (`review`), 4 rondas:
 Ronda 4: sin hallazgos. Typecheck y 1608 tests en verde.
 Total: 9 hallazgos, 9 corregidos, 0 justificados.
 
+## 2026-12-14 · Usuarios: «Activar en la nube» para usuarios previos a la nube
+
+Revisión normal (`review`), 2 rondas:
+1. IMPORTANTE · El estado «Sin cuenta en la nube» no se refrescaba tras crearse la cuenta en segundo plano → la lista se recarga tras cada sincronización mientras haya pendientes.
+Ronda 2: sin hallazgos. Typecheck y 1608 tests en verde.
+Total: 1 hallazgo, 1 corregido, 0 justificados.
+

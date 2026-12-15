@@ -260,6 +260,13 @@ export interface UserInfo {
   cqfp: string | null
   mustChangePassword: boolean
   locked: boolean
+  /**
+   * Cuenta en la nube: `sin_nube` (esta PC no está conectada), `activa` (ya tiene cuenta) o `pendiente`
+   * (creado antes de conectar o su cuenta aún no subió: debe restablecerse su contraseña para crearla).
+   */
+  cloudAccount: 'sin_nube' | 'activa' | 'pendiente'
+  /** Vencimiento del ingreso sin internet en ESTA PC (null: no vence o nunca ingresó aquí). */
+  offlineUntil: string | null
 }
 
 export interface RoleInfo {

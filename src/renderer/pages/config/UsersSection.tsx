@@ -3,10 +3,10 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
-import { KeyRound, LockOpen, Pencil, ShieldCheck, UserPlus } from 'lucide-react'
+import { CloudUpload, KeyRound, LockOpen, Pencil, ShieldCheck, UserPlus } from 'lucide-react'
 import { passwordSchema, pinSchema } from '@shared/auth'
 import { createUserSchema, updateUserSchema, type RoleInfo, type UserInfo } from '@shared/ipc/contract'
-import { ApiError, call, errorMessage } from '@/lib/api'
+import { ApiError, call, errorMessage, subscribe } from '@/lib/api'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,8 +14,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Field, Input, NativeSelect } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useSession } from '@/stores/session'
+import { formatLimaDateTime } from '@shared/dates'
 
-type Mode = { kind: 'create' } | { kind: 'edit'; user: UserInfo } | { kind: 'password'; user: UserInfo } | { kind: 'pin'; user: UserInfo }
+type Mode = { kind: 'create' } | { kind: 'edit'; user: UserInfo } | { kind: 'password'; user: UserInfo } | { kind: 'activate'; user: UserInfo } | { kind: 'pin'; user: UserInfo }
 
 const createForm = createUserSchema.extend({ pin: z.union([z.literal(''), pinSchema]) })
 type CreateIn = z.input<typeof createForm>
@@ -126,7 +127,7 @@ function EditUserDialog({ user, roles, onSaved, onClose }: { user: UserInfo; rol
   )
 }
 
-function SecretDialog({ user, kind, onSaved, onClose }: { user: UserInfo; kind: 'password' | 'pin'; onSaved: (u: UserInfo[]) => void; onClose: () => void }) {
+function SecretDialog({ user, kind, activating = false, onSaved, onClose }: { user: UserInfo; kind: 'password' | 'pin'; activating?: boolean; onSaved: (u: UserInfo[]) => void; onClose: () => void }) {
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -143,7 +144,7 @@ function SecretDialog({ user, kind, onSaved, onClose }: { user: UserInfo; kind: 
           ? await call('users.resetPassword', { id: user.id, password: value })
           : await call('users.setPin', { id: user.id, pin: remove ? null : value })
       )
-      toast.success(kind === 'password' ? 'Contraseña reiniciada' : remove ? 'PIN eliminado' : 'PIN asignado')
+      toast.success(activating ? 'Se creará su cuenta en la nube al sincronizar. Entréguele la contraseña temporal.' : kind === 'password' ? 'Contraseña reiniciada' : remove ? 'PIN eliminado' : 'PIN asignado')
       onClose()
     } catch (err) {
       setError(errorMessage(err))
@@ -153,6 +154,13 @@ function SecretDialog({ user, kind, onSaved, onClose }: { user: UserInfo; kind: 
   }
   return (
     <div className="grid gap-4">
+      {activating && (
+        <p className="rounded-md bg-muted p-3 text-sm">
+          {user.fullName} fue creado antes de conectar la nube y no tiene cuenta allí: no podrá ingresar en otras computadoras y su
+          ingreso sin internet en esta PC vence{user.offlineUntil ? ` el ${formatLimaDateTime(user.offlineUntil)}` : ''}. Asígnele una
+          contraseña temporal para crear su cuenta; la cambiará al ingresar. Requiere internet.
+        </p>
+      )}
       <Field
         label={kind === 'password' ? 'Nueva contraseña temporal' : 'Nuevo PIN'}
         htmlFor="secret-value"
@@ -201,6 +209,19 @@ export function UsersSection() {
       .catch((e) => toast.error(errorMessage(e)))
   }, [])
 
+  // La cuenta en la nube se crea en segundo plano: tras cada sincronización, si alguien seguía pendiente, se recarga
+  // la lista para que el aviso y el botón «Activar en la nube» desaparezcan cuando ya tiene cuenta.
+  const hasPending = users?.some((u) => u.active && u.cloudAccount === 'pendiente') ?? false
+  useEffect(() => {
+    if (!hasPending) return
+    let last: string | null = null
+    return subscribe('sync.status', (st) => {
+      if (!st.lastSyncAt || st.lastSyncAt === last) return
+      last = st.lastSyncAt
+      call('users.list').then(setUsers).catch(() => undefined)
+    })
+  }, [hasPending])
+
   const unlock = async (u: UserInfo) => {
     try {
       setUsers(await call('users.unlock', { id: u.id }))
@@ -211,7 +232,8 @@ export function UsersSection() {
   }
 
   const close = () => setMode(null)
-  const titles = { create: 'Nuevo usuario', edit: 'Editar usuario', password: 'Reiniciar contraseña', pin: 'PIN de supervisor' }
+  const titles = { create: 'Nuevo usuario', edit: 'Editar usuario', password: 'Reiniciar contraseña', activate: 'Activar ingreso en otras PCs', pin: 'PIN de supervisor' }
+  const pending = users?.filter((u) => u.active && u.cloudAccount === 'pendiente') ?? []
 
   return (
     <Card>
@@ -225,6 +247,12 @@ export function UsersSection() {
         </Button>
       </CardHeader>
       <CardContent>
+        {pending.length > 0 && (
+          <p role="alert" className="mb-3 rounded-md bg-warning/15 p-3 text-sm">
+            {pending.length === 1 ? '1 usuario no tiene' : `${pending.length} usuarios no tienen`} cuenta en la nube: solo pueden ingresar en esta
+            computadora y su ingreso sin internet vence. Use «Activar en la nube» para cada uno.
+          </p>
+        )}
         {!users ? (
           <p className="text-muted-foreground">Cargando…</p>
         ) : (
@@ -253,6 +281,11 @@ export function UsersSection() {
                         {u.locked && <Badge variant="destructive">Bloqueado</Badge>}
                         {u.hasPin && <Badge variant="default">PIN</Badge>}
                         {u.mustChangePassword && <Badge variant="warning">Contraseña temporal</Badge>}
+                        {u.active && u.cloudAccount === 'pendiente' && (
+                          <Badge variant="warning" title={u.offlineUntil ? `Ingreso sin internet en esta PC vence el ${formatLimaDateTime(u.offlineUntil)}` : undefined}>
+                            Sin cuenta en la nube{u.offlineUntil ? ` · vence ${formatLimaDateTime(u.offlineUntil).slice(0, 10)}` : ''}
+                          </Badge>
+                        )}
                       </div>
                     </td>
                     <td className="py-2.5">
@@ -265,6 +298,11 @@ export function UsersSection() {
                         <Button size="sm" variant="ghost" title="Editar" onClick={() => setMode({ kind: 'edit', user: u })}>
                           <Pencil className="!size-4" />
                         </Button>
+                        {u.active && u.cloudAccount === 'pendiente' && (
+                          <Button size="sm" variant="outline" title="Activar ingreso en otras PCs (crea su cuenta en la nube)" onClick={() => setMode({ kind: 'activate', user: u })}>
+                            <CloudUpload className="!size-4" /> Activar en la nube
+                          </Button>
+                        )}
                         <Button size="sm" variant="ghost" title="Reiniciar contraseña" onClick={() => setMode({ kind: 'password', user: u })}>
                           <KeyRound className="!size-4" />
                         </Button>
@@ -290,6 +328,7 @@ export function UsersSection() {
           {(mode?.kind === 'password' || mode?.kind === 'pin') && (
             <SecretDialog key={mode.user.id + mode.kind} user={mode.user} kind={mode.kind} onSaved={setUsers} onClose={close} />
           )}
+          {mode?.kind === 'activate' && <SecretDialog key={mode.user.id + mode.kind} user={mode.user} kind="password" activating onSaved={setUsers} onClose={close} />}
         </DialogContent>
       </Dialog>
     </Card>

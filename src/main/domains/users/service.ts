@@ -102,7 +102,8 @@ export function listUsers(db: Db): UserInfo[] {
   const rows = db.$client
     .prepare(
       `SELECT p.id, p.username, p.full_name, p.role_id, r.name AS role_name, p.active, p.pin_hash IS NOT NULL AS has_pin,
-              p.cqfp, p.must_change_password, lc.locked_until, pa.locked_until AS pin_locked_until
+              p.cqfp, p.must_change_password, lc.locked_until, pa.locked_until AS pin_locked_until,
+              p.auth_user_id, lc.valid_until
        FROM profiles p JOIN roles r ON r.id = p.role_id
        LEFT JOIN local_credentials lc ON lc.profile_id = p.id
        LEFT JOIN pin_attempts pa ON pa.profile_id = p.id
@@ -120,8 +121,11 @@ export function listUsers(db: Db): UserInfo[] {
     must_change_password: number
     locked_until: string | null
     pin_locked_until: string | null
+    auth_user_id: string | null
+    valid_until: string | null
   }[]
   const now = new Date().toISOString()
+  const cloud = getMeta(db, 'cloud_mode') === '1'
   return rows.map((r) => ({
     id: r.id,
     username: r.username,
@@ -132,7 +136,9 @@ export function listUsers(db: Db): UserInfo[] {
     hasPin: r.has_pin === 1,
     cqfp: r.cqfp,
     mustChangePassword: r.must_change_password === 1,
-    locked: (r.locked_until !== null && r.locked_until > now) || (r.pin_locked_until !== null && r.pin_locked_until > now)
+    locked: (r.locked_until !== null && r.locked_until > now) || (r.pin_locked_until !== null && r.pin_locked_until > now),
+    cloudAccount: !cloud ? 'sin_nube' : r.auth_user_id ? 'activa' : 'pendiente',
+    offlineUntil: r.valid_until && r.valid_until !== LOCAL_ONLY_VALID_UNTIL ? r.valid_until : null
   }))
 }
 
