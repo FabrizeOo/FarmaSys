@@ -1,3 +1,4 @@
+import { renameSync, rmSync } from 'node:fs'
 import { parentPort } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import { AppError } from '@shared/errors'
@@ -5,7 +6,8 @@ import { openDatabase } from '../db/client'
 import { buildReportCore, previewOf } from '../domains/reports/core'
 import { buildReportWorkbook } from '../domains/reports/excel'
 import { renderReportHtml, reportFooterHtml } from '../domains/reports/pdf'
-import { copyDatabase, createBackup, isLiveDatabasePath } from '../services/backup'
+import { dirname, join } from 'node:path'
+import { USB_EINVOICE_FOLDER, copyDatabase, createBackup, isLiveDatabasePath, mirrorFolder } from '../services/backup'
 import type { JobName, WorkerJobs, WorkerRequest, WorkerResponse } from './protocol'
 
 /**
@@ -27,10 +29,24 @@ const jobs: { [J in JobName]: JobFn<J> } = {
       db.close()
     }
   },
-  'db.backup': ({ dbFile, dir, reason, now }) => createBackup(dbFile, dir, reason, now),
-  'db.copyTo': ({ dbFile, target }) => {
+  'db.backup': ({ dbFile, dir, reason, now, einvoiceDir }) => createBackup(dbFile, dir, reason, now, einvoiceDir),
+  'db.copyTo': ({ dbFile, target, einvoiceDir }) => {
     if (isLiveDatabasePath(target, dbFile)) throw new Error('El destino es la base de datos en uso')
-    return copyDatabase(dbFile, target)
+    // Los comprobantes van a una carpeta junto a la copia (p. ej. E:\\FarmaSys-comprobantes), acumulativa.
+    const mirror = join(dirname(target), USB_EINVOICE_FOLDER)
+    if (einvoiceDir && isLiveDatabasePath(mirror, dbFile)) throw new Error('El destino está dentro de la carpeta de datos')
+    // La copia se publica (reemplazando una anterior con el mismo nombre) solo cuando los comprobantes ya se copiaron:
+    // si la USB se llena a medias, queda la copia anterior completa y la operación informa el error.
+    const staged = `${target}.pendiente`
+    try {
+      const { sizeBytes } = copyDatabase(dbFile, staged)
+      const einvoice = einvoiceDir ? mirrorFolder(einvoiceDir, mirror, 'update') : null
+      renameSync(staged, target)
+      return { sizeBytes, einvoice }
+    } catch (e) {
+      rmSync(staged, { force: true })
+      throw e
+    }
   },
   'report.build': ({ dbFile, viewer, query, now, previewRows }) => {
     const db = openDatabase(dbFile, { readonly: true })

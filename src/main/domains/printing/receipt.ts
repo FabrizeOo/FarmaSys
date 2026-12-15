@@ -82,6 +82,7 @@ export async function renderReceiptHtml(
     p { margin: 3px 0; }
     h1, h2 { margin: 4px 0; font-size: ${format === '80mm' ? '14px' : '18px'}; }
     .header { ${format === '80mm' ? 'text-align: center;' : 'display: flex; justify-content: space-between; gap: 8mm;'} }
+    .logo { display: block; max-height: ${format === '80mm' ? '18mm' : '22mm'}; max-width: ${format === '80mm' ? '50mm' : '60mm'}; object-fit: contain; margin: ${format === '80mm' ? '0 auto 2mm' : '0 0 2mm'}; }
     .issuer { ${format === 'A4' ? 'flex: 1; min-width: 0;' : ''} }
     .document { ${format === 'A4' ? 'width: 75mm; border: 1px solid; padding: 4mm; text-align: center;' : 'border-top: 1px dashed; margin-top: 3mm; padding-top: 2mm;'} }
     .customer, .items, .totals, .payments, .footer { border-top: 1px ${format === '80mm' ? 'dashed' : 'solid'}; margin-top: 3mm; padding-top: 2mm; }
@@ -109,6 +110,7 @@ export async function renderReceiptHtml(
   ${sale.voided ? `<div class="voided">ANULADO</div>${field('Motivo de anulación', sale.voidReason)}` : ''}
   <header class="header">
     <div class="issuer">
+      ${issuer.logo ? `<img class="logo" alt="" src="${escapeHtml(issuer.logo)}">` : ''}
       ${issuer.tradeName ? `<h1>${escapeHtml(issuer.tradeName)}</h1>` : ''}
       <h2>${escapeHtml(issuer.businessName)}</h2>
       ${field('RUC', issuer.ruc)}

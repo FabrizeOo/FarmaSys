@@ -9,7 +9,8 @@ const issuer: IssuerInfo = {
   address: 'Av. Salud 123, Lima',
   phone: '01 5551234',
   sanitaryAuthorization: 'AS-12345',
-  technicalDirector: 'Q.F. María Pérez · CQFP 12345'
+  technicalDirector: 'Q.F. María Pérez · CQFP 12345',
+  logo: null
 }
 
 function sale(overrides: Partial<SaleDetail> = {}): SaleDetail {
@@ -118,7 +119,7 @@ describe('renderReceiptHtml', () => {
       payments: [{ method: 'tarjeta', amountCents: 2360, reference: dangerous }]
     }, {
       ruc: dangerous, businessName: dangerous, tradeName: dangerous, address: dangerous,
-      phone: dangerous, sanitaryAuthorization: dangerous, technicalDirector: dangerous
+      phone: dangerous, sanitaryAuthorization: dangerous, technicalDirector: dangerous, logo: null
     }, format, { footer: dangerous, consultUrl: dangerous })
     expect(html).not.toContain(dangerous)
     expect(html).not.toContain('<script>')

@@ -1,12 +1,12 @@
 import { app, dialog, shell } from 'electron'
-import { basename, join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { closeDb } from '../../db/client'
 import { stopCloud } from '../cloud/handlers'
 import { stopEInvoiceWorker } from '../einvoice/queue'
 import { getDb } from '../../db/client'
 import { handle, type HandlerContext } from '../../ipc/registry'
 import { readdirSync } from 'node:fs'
-import { backupsDir, databasePath, migrationsDir } from '../../paths'
+import { backupsDir, databasePath, dataDir, migrationsDir } from '../../paths'
 import { log } from '../../logger'
 import { getSession, type Session } from '../../session'
 import { heavyWorker } from '../../services/worker-pool'
@@ -18,6 +18,9 @@ import {
   isLiveDatabasePath,
   lastBackupAt,
   cleanupInterruptedRestore,
+  EINVOICE_FOLDER,
+  USB_EINVOICE_FOLDER,
+  mirrorFolder,
   swapDatabase,
   validateBackupFile,
   listBackups,
@@ -51,6 +54,33 @@ function knownMigrations(): number {
   }
 }
 
+/** XML firmados y CDR de SUNAT (carpeta de datos). */
+const einvoiceDir = (): string => join(dataDir(), EINVOICE_FOLDER)
+
+/**
+ * ANTES de reemplazar la base: recupera los XML/CDR que falten en la carpeta de datos desde el espejo de los respaldos automáticos
+ * y, si el respaldo vino de otra carpeta (USB u otra PC), desde su "FarmaSys-comprobantes" o "comprobantes". Nunca sobrescribe un archivo existente:
+ * el envío a SUNAT vuelve a verificar firma e identidad de cada XML antes de usarlo. Si una copia falla, lanza: la
+ * restauración se cancela (la base actual no cambia) para no dejar ventas enviadas sin su XML firmado.
+ */
+function recoverEInvoiceFiles(source: string): void {
+  const sources = [join(backupsDir(), EINVOICE_FOLDER)]
+  // Respaldo de otra carpeta: su copia manual (FarmaSys-comprobantes) o una carpeta de respaldos automáticos
+  // traída de otra PC (comprobantes, junto a los .db).
+  if (resolve(dirname(source)).toLowerCase() !== resolve(backupsDir()).toLowerCase()) {
+    sources.push(join(dirname(source), USB_EINVOICE_FOLDER), join(dirname(source), EINVOICE_FOLDER))
+  }
+  for (const from of sources) {
+    try {
+      const r = mirrorFolder(from, einvoiceDir(), 'missing')
+      if (r.copied) log.warn(`Comprobantes recuperados desde ${from}: ${r.copied}`)
+    } catch (e) {
+      log.error(`No se pudieron recuperar comprobantes desde ${from}`, e)
+      throw new Error(`No se pudieron copiar los comprobantes electrónicos desde ${from}. Revise que la carpeta esté completa y que el disco tenga espacio.`)
+    }
+  }
+}
+
 /** Al arrancar: limpia un reemplazo de base que se haya cortado. */
 export function recoverInterruptedRestore(): void {
   try {
@@ -68,9 +98,9 @@ function fail(reason: BackupReason, e: unknown): null {
 
 async function doBackup(reason: BackupReason): Promise<BackupFile | null> {
   try {
-    const b = await heavyWorker.run('db.backup', { dbFile: databasePath(), dir: backupsDir(), reason, now: Date.now() }, 600_000)
+    const b = await heavyWorker.run('db.backup', { dbFile: databasePath(), dir: backupsDir(), reason, now: Date.now(), einvoiceDir: einvoiceDir() }, 600_000)
     lastError = null
-    log.info(`Respaldo local (${reason}): ${b.file} (${Math.round(b.sizeBytes / 1024)} KB)`)
+    log.info(`Respaldo local (${reason}): ${b.file} (${Math.round(b.sizeBytes / 1024)} KB)${b.einvoice ? `; comprobantes: ${b.einvoice.copied} nuevos de ${b.einvoice.files}` : ''}`)
     return b
   } catch (e) {
     return fail(reason, e)
@@ -195,7 +225,7 @@ export function registerBackupHandlers(): void {
       throw new AppError('REGLA_NEGOCIO', 'Esa es la carpeta de datos del sistema. Elija otra carpeta o una USB.')
     }
     try {
-      await heavyWorker.run('db.copyTo', { dbFile: databasePath(), target: res.filePath }, 600_000)
+      await heavyWorker.run('db.copyTo', { dbFile: databasePath(), target: res.filePath, einvoiceDir: einvoiceDir() }, 600_000)
     } catch (e) {
       log.error('Falló la copia de respaldo', e)
       throw new AppError('REGLA_NEGOCIO', 'No se pudo guardar la copia. Revise que la USB esté conectada y tenga espacio libre.')
@@ -245,6 +275,7 @@ export function registerBackupHandlers(): void {
     log.warn(`Restauración solicitada por ${s.userId} desde ${source}`)
     closeDb()
     try {
+      recoverEInvoiceFiles(source)
       const { safetyCopy } = swapDatabase(databasePath(), source, join(backupsDir(), 'antes-de-restaurar'), Date.now(), max)
       log.warn(`Base restaurada desde ${source}. Copia previa: ${safetyCopy ?? 'ninguna'}`)
     } catch (e) {
@@ -254,7 +285,8 @@ export function registerBackupHandlers(): void {
         app.relaunch()
         app.exit(0)
       }, 300)
-      throw new AppError('REGLA_NEGOCIO', 'No se pudo restaurar el respaldo. Sus datos actuales no cambiaron; el programa se reiniciará.')
+      const detail = e instanceof Error && e.message.startsWith('No se pudieron copiar los comprobantes') ? ` ${e.message}` : ''
+      throw new AppError('REGLA_NEGOCIO', `No se pudo restaurar el respaldo.${detail} Sus datos actuales no cambiaron; el programa se reiniciará.`)
     }
     setTimeout(() => {
       app.relaunch()

@@ -38,7 +38,8 @@ export function reportIssuer(db: Db, branchId: string): ReportIssuer {
     ruc: i.ruc,
     address: i.address,
     sanitaryAuthorization: i.sanitaryAuthorization,
-    technicalDirector: i.technicalDirector
+    technicalDirector: i.technicalDirector,
+    logo: i.logo
   }
 }
 

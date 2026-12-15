@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs'
 import { formatLimaDateTime } from '@shared/dates'
 import { formatReportDate, formatSummaryValue, isNumericColumn, type ColumnType, type ReportCell, type ReportDoc, type ReportTable } from '@shared/reports'
+import { fitImage, imageSize, parseImageDataUrl } from '@shared/image'
 
 /** Paleta de la plantilla (ARGB). Verde azulado sobrio, legible impreso en blanco y negro. */
 const C = {
@@ -88,17 +89,43 @@ function fullRow(ws: ExcelJS.Worksheet, row: number, cols: number, text: string,
   ws.getRow(row).height = opts.height ?? Math.max(size * 1.45, lines * size * 1.35)
 }
 
+/** Logo de la farmacia arriba a la derecha del membrete (no tapa el texto, que va alineado a la izquierda). */
+/** Columnas finales que ocupa el logo según el ancho real de cada columna (~7 px por carácter); deja al menos 2 para el texto. */
+function logoColumns(ws: ExcelJS.Worksheet, logo: { width: number }, cols: number): number {
+  let px = 0
+  let k = 0
+  while (k < cols - 2 && px < logo.width + 8) {
+    px += (ws.getColumn(cols - k).width ?? 10) * 7
+    k++
+  }
+  return k
+}
+
+function placeLogo(ws: ExcelJS.Worksheet, logo: { id: number; width: number; height: number }, cols: number, k: number): void {
+  ws.addImage(logo.id, { tl: { col: cols - k, row: 0 }, ext: { width: logo.width, height: logo.height }, editAs: 'oneCell' })
+}
+
 /** Membrete: datos de la farmacia, título del reporte y periodo. Devuelve la siguiente fila libre. */
-function letterhead(ws: ExcelJS.Worksheet, doc: ReportDoc, cols: number, widthChars: number, sectionTitle: string | null): number {
+function letterhead(ws: ExcelJS.Worksheet, doc: ReportDoc, cols: number, widthChars: number, sectionTitle: string | null, logo: { id: number; width: number; height: number } | null = null): number {
   const i = doc.issuer
+  // Con logo, las filas del emisor dejan libres las últimas columnas (donde va la imagen) para que no tape el texto.
+  const k = logo ? logoColumns(ws, logo, cols) : 0
   let r = 1
-  fullRow(ws, r++, cols, i.tradeName || i.businessName, { bold: true, size: 16, color: { argb: C.brand } }, widthChars, { height: 24 })
+  if (logo && k > 0) placeLogo(ws, logo, cols, k)
+  else if (logo) {
+    // Tabla muy angosta: el logo va en su propia fila, arriba del membrete.
+    ws.addImage(logo.id, { tl: { col: 0, row: 0 }, ext: { width: logo.width, height: logo.height }, editAs: 'oneCell' })
+    ws.getRow(r++).height = Math.ceil(logo.height * 0.75) + 4
+  }
+  const issuerCols = cols - k
+  const issuerWidth = Math.max(20, Math.round((widthChars * issuerCols) / cols))
+  fullRow(ws, r++, issuerCols, i.tradeName || i.businessName, { bold: true, size: 16, color: { argb: C.brand } }, issuerWidth, { height: 24 })
   const line2 = [i.tradeName && i.tradeName !== i.businessName ? i.businessName : null, i.ruc ? `RUC ${i.ruc}` : null, i.address || null].filter(Boolean).join('  ·  ')
-  if (line2) fullRow(ws, r++, cols, line2, { size: 9, color: { argb: C.muted } }, widthChars)
+  if (line2) fullRow(ws, r++, issuerCols, line2, { size: 9, color: { argb: C.muted } }, issuerWidth)
   const line3 = [i.sanitaryAuthorization ? `Autorización sanitaria ${i.sanitaryAuthorization}` : null, i.technicalDirector ? `Director Técnico: Q.F. ${i.technicalDirector}` : null]
     .filter(Boolean)
     .join('  ·  ')
-  if (line3) fullRow(ws, r++, cols, line3, { size: 9, color: { argb: C.muted } }, widthChars)
+  if (line3) fullRow(ws, r++, issuerCols, line3, { size: 9, color: { argb: C.muted } }, issuerWidth)
   // Línea separadora
   for (let c = 1; c <= cols; c++) ws.getCell(r, c).border = { bottom: { style: 'medium', color: { argb: C.brand } } }
   ws.getRow(r++).height = 6
@@ -275,6 +302,14 @@ export async function buildReportWorkbook(doc: ReportDoc): Promise<Buffer> {
   wb.title = doc.title
   wb.company = doc.issuer.businessName
   const used = new Set<string>()
+  // El logo se registra una vez en el libro y se coloca en cada hoja con membrete.
+  let logo: { id: number; width: number; height: number } | null = null
+  const parsed = doc.issuer.logo ? parseImageDataUrl(doc.issuer.logo) : null
+  const size = parsed ? imageSize(parsed.bytes) : null
+  if (parsed && size) {
+    const id = wb.addImage({ base64: parsed.base64, extension: parsed.mime === 'image/png' ? 'png' : 'jpeg' })
+    logo = { id, ...fitImage(size, 48, 160) }
+  }
   const hasPlain = doc.tables.some((t) => t.plain)
   const branded = doc.tables.filter((t) => !t.plain)
 
@@ -283,7 +318,7 @@ export async function buildReportWorkbook(doc: ReportDoc): Promise<Buffer> {
     const ws = wb.addWorksheet(sheetName('Información', used), { views: [{ showGridLines: false }] })
     const cols = 6
     for (let c = 1; c <= cols; c++) ws.getColumn(c).width = 20
-    let r = letterhead(ws, doc, cols, 120, null)
+    let r = letterhead(ws, doc, cols, 120, null, logo)
     r = summaryBlock(ws, doc, r, cols)
     const sheets = doc.tables.map((t) => `${t.title}: ${t.rows.length} fila(s)${t.plain ? ' (hoja para subir, sin membrete)' : ''}`)
     r = notesBlock(ws, [...sheets, ...doc.notes], r, cols, 120)
@@ -307,7 +342,7 @@ export async function buildReportWorkbook(doc: ReportDoc): Promise<Buffer> {
     }
     const firstBranded = branded[0] === t
     const lastBranded = branded[branded.length - 1] === t
-    let r = letterhead(ws, doc, cols, widthChars, doc.tables.length > 1 ? t.title : null)
+    let r = letterhead(ws, doc, cols, widthChars, doc.tables.length > 1 ? t.title : null, logo)
     if (firstBranded && !hasPlain) r = summaryBlock(ws, doc, r, cols)
     const w = writeTable(ws, t, r, false)
     ws.views = [{ state: 'frozen', ySplit: w.headerRow, showGridLines: false }]

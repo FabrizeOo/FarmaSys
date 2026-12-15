@@ -39,6 +39,10 @@ export const SYNC_OPS: Readonly<Record<string, SyncOpSpec>> = {
   'einvoice.saveConfig': { tables: ['settings', AUDIT], privileged: true },
   'einvoice.loadCertificate': { tables: ['settings', AUDIT], privileged: true },
   'einvoice.retryNow': { tables: ['einvoice_documents', AUDIT] },
+  // Datos de la farmacia (emisor) y logo: cambian lo que sale impreso en los comprobantes.
+  'pharmacy.save': { tables: ['settings', 'branches', AUDIT], privileged: true },
+  'pharmacy.loadLogo': { tables: ['settings', AUDIT], privileged: true },
+  'pharmacy.removeLogo': { tables: ['settings', AUDIT], privileged: true },
 
   // Catálogo
   'products.save': { tables: ['products', 'product_units', 'product_barcodes', 'price_history', 'categories', 'laboratories', AUDIT] },

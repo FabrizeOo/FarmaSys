@@ -14,7 +14,7 @@
 ## Fase 9 — Reportes
 - Los reportes se construyen en el worker, pero la exportación completa (2 años, cientos de miles de filas) aún arma todo en memoria antes de escribir el Excel/PDF. Si una farmacia llega a ese volumen, escribir el Excel por lotes (`exceljs` streaming) y limitar el PDF por periodo.
 - DIGEMID para meses cerrados: no hay historial de activación de productos/empaques; se aproxima con `updated_at` (ver DECISIONES). Si se necesita exactitud, guardar una instantánea mensual inmutable del catálogo de precios.
-- El membrete no lleva logo: la app aún no guarda el logo de la farmacia (asistente de primer arranque). Cuando exista, agregarlo al membrete de Excel y PDF.
+- ~~Logo en el membrete~~: resuelto el 2026-12-14 (Configuración › Farmacia). Falta pedirlo también en el asistente de primer arranque.
 - El menú "Reportes" se muestra con `reportes.ver`; un rol personalizado que solo tenga `reportes.regulatorios` no lo verá (los roles por defecto tienen ambos).
 
 ## Fase 10 — Supabase

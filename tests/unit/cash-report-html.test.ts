@@ -5,7 +5,7 @@ import { SALE_PAYMENT_METHODS, type IssuerInfo } from '../../src/shared/sales'
 
 const issuer: IssuerInfo = {
   ruc: '20123456789', businessName: 'Farmacia Salud S.A.C.', tradeName: 'Botica Salud',
-  address: 'Av. Salud 123', phone: null, sanitaryAuthorization: null, technicalDirector: null
+  address: 'Av. Salud 123', phone: null, sanitaryAuthorization: null, technicalDirector: null, logo: null
 }
 const method = (patch: Partial<CashMethodLine> = {}): CashMethodLine => ({
   method: 'efectivo', openingCents: 0, salesCents: 0, refundsCents: 0, ingresosCents: 0,

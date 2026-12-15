@@ -65,6 +65,7 @@ export async function renderCashReportHtml(
     p { margin: 3px 0; }
     h1, h2 { margin: 4px 0; font-size: ${format === '80mm' ? '14px' : '18px'}; }
     .header { text-align: center; }
+    .logo { display: block; max-height: 18mm; max-width: 50mm; object-fit: contain; margin: 0 auto 2mm; }
     section, .footer { border-top: 1px ${format === '80mm' ? 'dashed' : 'solid'}; margin-top: 3mm; padding-top: 2mm; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     th, td { padding: ${format === '80mm' ? '2px 1px' : '6px 3px'}; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
@@ -81,6 +82,7 @@ export async function renderCashReportHtml(
 <body>
 <main class="receipt">
   <header class="header">
+    ${issuer.logo ? `<img class="logo" alt="" src="${escapeHtml(issuer.logo)}">` : ''}
     ${issuer.tradeName ? `<h1>${escapeHtml(issuer.tradeName)}</h1>` : ''}
     <h2>${escapeHtml(issuer.businessName)}</h2>
     ${field('RUC', issuer.ruc)}

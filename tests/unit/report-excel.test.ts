@@ -8,7 +8,7 @@ function document(tables?: ReportTable[]): ReportDoc {
   return {
     reportId: 'ventas_detalle', title: 'Ventas & balance', subtitle: 'Periodo de prueba',
     from: '2026-11-01', to: '2026-11-13', branchId: 'branch', branchName: 'Principal',
-    issuer: { businessName: 'Farmacia A & B', tradeName: null, ruc: '20100070970', address: 'Lima', sanitaryAuthorization: null, technicalDirector: null },
+    issuer: { businessName: 'Farmacia A & B', tradeName: null, ruc: '20100070970', address: 'Lima', sanitaryAuthorization: null, technicalDirector: null, logo: null },
     generatedAt: '2026-11-14T04:59:00.000Z', generatedBy: 'Ana', filters: [],
     summary: [{ label: 'Total', value: 12345, type: 'money' }], notes: ['Nota general'], signatures: [],
     orientation: 'landscape', withCosts: true,

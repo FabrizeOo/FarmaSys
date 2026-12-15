@@ -547,7 +547,7 @@ describe('POS: integración independiente y adversarial', () => {
   it('issuerInfo combina configuración fiscal, sucursal y director técnico', () => {
     for (const [key, value] of Object.entries({ ruc: '20100070970', razon_social: 'Farmacia SAC', nombre_comercial: 'Salud', direccion_fiscal: 'Fiscal 10', director_tecnico: { nombre: 'Ana QF', cqfp: '12345' } })) setSetting(db(), key, value, null, AT)
     sql().prepare("UPDATE branches SET address = 'Sucursal 20', district = 'Lima', phone = '01424242', sanitary_authorization = 'AS-42' WHERE id = 'branch'").run()
-    expect(issuerInfo(db(), 'branch')).toEqual({ ruc: '20100070970', businessName: 'Farmacia SAC', tradeName: 'Salud', address: 'Sucursal 20, Lima', phone: '01424242', sanitaryAuthorization: 'AS-42', technicalDirector: 'Ana QF (CQFP 12345)' })
+    expect(issuerInfo(db(), 'branch')).toEqual({ ruc: '20100070970', businessName: 'Farmacia SAC', tradeName: 'Salud', address: 'Sucursal 20, Lima', phone: '01424242', sanitaryAuthorization: 'AS-42', technicalDirector: 'Ana QF (CQFP 12345)', logo: null })
   })
 
   it('espera: máximo 10 por usuario/terminal; otro usuario/terminal no lista ni borra', () => {

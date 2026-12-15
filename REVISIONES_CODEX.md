@@ -392,3 +392,20 @@ Revisión normal (`review`), 5 rondas:
 Ronda 5: sin hallazgos. Typecheck y 1498 tests en verde.
 Total: 9 hallazgos, 9 corregidos, 0 justificados.
 
+## 2026-12-14 · Respaldo de comprobantes (XML/CDR) y datos de la farmacia con logo
+
+Tests delegados a Codex (`task`): `tests/integration/backup-einvoice.test.ts` (16 + 2 omitidos por permisos de symlink en Windows), `tests/unit/image.test.ts` y `tests/integration/pharmacy.test.ts` (73). Los tests de Codex documentaron 4 bugs con `it.fails`, corregidos y convertidos en tests normales:
+1. IMPORTANTE · `imageSize` aceptaba PNG sin firma completa ni IHDR → corregido.
+2. IMPORTANTE · `imageSize` aceptaba segmento SOF truncado → corregido.
+3. IMPORTANTE · `parseImageDataUrl` lanzaba con base64 de longitud inválida → devuelve null.
+4. IMPORTANTE · `pharmacyLogo` aceptaba base64 no canónico (manipulado) → se exige canónico.
+
+Revisión normal (`review`), 4 rondas:
+5. IMPORTANTE · Respaldo automático quedaba publicado aunque fallara la copia de comprobantes (posponía el reintento 5 h) → se publica solo tras el espejo.
+6. IMPORTANTE · El logo podía tapar el membrete en Excel → columnas reservadas según ancho real; tablas angostas, fila propia.
+7. IMPORTANTE · Restaurar una carpeta de respaldos automáticos traída de otra PC no recuperaba su `comprobantes` → corregido.
+8. IMPORTANTE · Copia a USB publicaba el `.db` aunque fallaran los comprobantes (y pisaba la copia anterior) → copia pendiente y publicación al final.
+9. IMPORTANTE · Fallo al recuperar comprobantes durante la restauración solo se registraba → se recuperan antes del reemplazo y, si falla, se cancela con mensaje claro.
+Ronda 4: sin hallazgos. Typecheck y 1608 tests en verde.
+Total: 9 hallazgos, 9 corregidos, 0 justificados.
+

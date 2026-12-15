@@ -180,3 +180,14 @@ Toda restauración marca `local_meta.series.verificar=1`. Hasta confirmar todas 
 - RUC no ACTIVO / no HABIDO se muestra como advertencia, no bloquea la venta (decisión del contador).
 - Nombre de persona en orden "NOMBRES APELLIDOS" para la boleta.
 
+### Respaldo de comprobantes electrónicos (XML/CDR) — 2026-12-14
+- Los XML firmados y CDR (`<datos>/comprobantes`) se copian en cada respaldo automático a `respaldos/comprobantes` y en la copia manual a `<carpeta elegida>/FarmaSys-comprobantes`. El espejo es **acumulativo**: nunca se borra (ni con los 30 días ni al restaurar una base anterior), porque su conservación es obligatoria.
+- Un respaldo (automático o USB) solo se publica cuando también se copiaron los comprobantes; si falla, no queda un `.db` "completo" engañoso y el calendario lo reintenta.
+- Al restaurar, ANTES de reemplazar la base se recuperan solo los archivos que faltan (nunca se sobrescribe) desde el espejo local y desde la carpeta del respaldo elegido (`FarmaSys-comprobantes` o `comprobantes`). Si la copia falla, la restauración se cancela. El envío a SUNAT revalida firma e identidad de cada XML recuperado.
+
+### Datos de la farmacia y logo — 2026-12-14
+- Nueva sección Configuración › Farmacia (CLAUDE.md §5.10): razón social, nombre comercial, dirección fiscal, Director Técnico (nombre y CQFP) y datos del local de la sesión (dirección, distrito, teléfono, autorización sanitaria). El **RUC no se edita** (series y comprobantes enviados dependen de él).
+- Logo PNG/JPEG ≤ 256 KB validado por firma (no por extensión), guardado como ajuste `logo_farmacia` y revalidado al leer (llega también por sincronización). Se imprime en boleta/factura A4, ticket 80 mm, reporte de caja y reportes PDF/Excel.
+- Operaciones `pharmacy.save`, `pharmacy.loadLogo`, `pharmacy.removeLogo` sincronizables y privilegiadas (como la configuración SUNAT). Se registran en una migración nueva `20261214000100_ops_datos_farmacia.sql`: la de reglas base no se edita; el test de esquema genera y verifica ambas (`LATER_OPS`).
+- El asistente de primer arranque todavía no pide el logo: se carga después en Configuración.
+

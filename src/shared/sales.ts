@@ -235,6 +235,8 @@ export interface IssuerInfo {
   phone: string | null
   sanitaryAuthorization: string | null
   technicalDirector: string | null
+  /** Logo de la farmacia como data URL PNG/JPEG validado, o null. */
+  logo: string | null
 }
 
 export interface SaleListItem {

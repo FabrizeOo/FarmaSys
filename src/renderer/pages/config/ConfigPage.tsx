@@ -10,6 +10,7 @@ import { AuditSection } from './AuditSection'
 import { BackupSection } from './BackupSection'
 import { CloudSection } from './CloudSection'
 import { DemoSection } from './DemoSection'
+import { PharmacySection } from './PharmacySection'
 import { RolesSection } from './RolesSection'
 import { SecuritySection } from './SecuritySection'
 import { SunatSection } from './SunatSection'
@@ -27,6 +28,7 @@ interface Tab {
 
 const TABS: Tab[] = [
   { id: 'pc', label: 'Esta computadora', locked: false, render: () => <ThisComputerSection /> },
+  { id: 'farmacia', label: 'Farmacia', locked: true, permission: 'config.ver', render: () => <PharmacySection /> },
   { id: 'usuarios', label: 'Usuarios', locked: true, permission: 'usuarios.gestionar', render: () => <UsersSection /> },
   { id: 'roles', label: 'Roles y permisos', locked: true, permission: 'usuarios.gestionar', render: () => <RolesSection /> },
   { id: 'seguridad', label: 'Seguridad', locked: true, permission: 'config.ver', render: () => <SecuritySection /> },

@@ -34,6 +34,7 @@ import {
 } from '@shared/sales'
 import { writeAudit } from '../../services/audit'
 import { getSetting, technicalDirectorLabel } from '../../services/settings'
+import { pharmacyLogo } from '../pharmacy/service'
 import { consumeApproval } from '../auth/approvals'
 import { allocateFefo, postMovement, productLots } from '../inventory/ledger'
 
@@ -88,7 +89,8 @@ export function issuerInfo(db: Db, branchId: string): IssuerInfo {
     address: [b?.address ?? fiscal, b?.district].filter(Boolean).join(', '),
     phone: b?.phone ?? null,
     sanitaryAuthorization: b?.sanitary_authorization ?? null,
-    technicalDirector: director
+    technicalDirector: director,
+    logo: pharmacyLogo(db)
   }
 }
 

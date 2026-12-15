@@ -40,6 +40,7 @@ import {
 import { dashboardQuerySchema, type DashboardBranch, type DashboardData } from '../dashboard'
 import { reportExportSchema, reportQuerySchema, type ReportCatalogItem, type ReportDoc, type ReportFilterOptions } from '../reports'
 import { sunatConfigInputSchema, type EInvoiceSummary, type SunatConfig } from '../einvoice'
+import { pharmacyInputSchema, type PharmacyInfo } from '../pharmacy'
 import { docLookupConfigInputSchema, docLookupInputSchema, type DocLookupConfig, type DocLookupResult } from '../doclookup'
 import {
   cartPreviewInputSchema,
@@ -546,6 +547,11 @@ export const ipcContract = {
   'sales.deleteHeld': channel<HeldSale[]>()(z.object({ id: idSchema }), 'ventas.registrar'),
   'customers.search': channel<Customer[]>()(z.object({ q: z.string().max(60) }), 'ventas.registrar'),
   'customers.save': channel<Customer | null>()(customerInputSchema, 'clientes.editar'),
+  // Datos de la farmacia (emisor) y logo
+  'pharmacy.get': channel<PharmacyInfo>()(z.undefined(), 'config.ver', CFG),
+  'pharmacy.save': channel<PharmacyInfo>()(pharmacyInputSchema, 'config.editar', CFG),
+  'pharmacy.loadLogo': channel<PharmacyInfo>()(z.undefined(), 'config.editar', CFG),
+  'pharmacy.removeLogo': channel<PharmacyInfo>()(z.undefined(), 'config.editar', CFG),
   // Consulta de DNI (RENIEC) / RUC (SUNAT) por internet para autocompletar al cliente
   'doclookup.query': channel<DocLookupResult>()(docLookupInputSchema, 'ventas.registrar'),
   'doclookup.config': channel<DocLookupConfig>()(z.undefined(), 'config.ver', CFG),

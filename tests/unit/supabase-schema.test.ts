@@ -14,6 +14,15 @@ const FILE = join(import.meta.dirname, '../../supabase/migrations/20261120000100
 
 const RULES_FILE = join(import.meta.dirname, '../../supabase/migrations/20261120000300_reglas_generadas.sql')
 
+/**
+ * Operaciones agregadas DESPUÉS de publicar las reglas base: van en su propia migración (la base ya aplicada no se edita).
+ * Archivo de migración → operaciones que inserta.
+ */
+const LATER_OPS: Record<string, string[]> = {
+  '20261214000100_ops_datos_farmacia.sql': ['pharmacy.save', 'pharmacy.loadLogo', 'pharmacy.removeLogo']
+}
+const LATER = new Set(Object.values(LATER_OPS).flat())
+
 const PG_TYPE: Record<SyncColumn['kind'], string> = { text: 'text', int: 'bigint', bool: 'boolean', json: 'jsonb' }
 
 function literal(c: SyncColumn): string {
@@ -60,6 +69,7 @@ function generateRules(): string {
     '-- Catálogo de operaciones'
   ]
   for (const [op, spec] of Object.entries(SYNC_OPS)) {
+    if (LATER.has(op)) continue
     out.push(`INSERT INTO private.op_types (op_type, permission, tables, movements, privileged) VALUES (${q(op)}, ${q(opPermission(op))}, ${arr(spec.tables)}, ${arr(spec.movements)}, ${spec.privileged ? 'true' : 'false'});`)
   }
   out.push('', '-- Guardias por columna')
@@ -88,6 +98,21 @@ it('las reglas generadas (operaciones, guardias, RLS) coinciden con el código',
   const sql = generateRules()
   if (process.env['GEN_SUPABASE'] === '1') writeFileSync(RULES_FILE, sql, 'utf8')
   expect(readFileSync(RULES_FILE, 'utf8').replaceAll('\r\n', '\n')).toBe(sql)
+})
+
+function opInsert(op: string): string {
+  const spec = SYNC_OPS[op]!
+  return `INSERT INTO private.op_types (op_type, permission, tables, movements, privileged) VALUES (${q(op)}, ${q(opPermission(op))}, ${arr(spec.tables)}, ${arr(spec.movements)}, ${spec.privileged ? 'true' : 'false'});`
+}
+
+it('las operaciones agregadas después tienen su migración propia y coinciden con el código', () => {
+  for (const [file, ops] of Object.entries(LATER_OPS)) {
+    const path = join(import.meta.dirname, '../../supabase/migrations', file)
+    const sql = ['-- GENERADO por tests/unit/supabase-schema.test.ts (LATER_OPS). No editar a mano.', '', ...ops.map(opInsert), ''].join('\n')
+    if (process.env['GEN_SUPABASE'] === '1') writeFileSync(path, sql, 'utf8')
+    for (const op of ops) expect(op in SYNC_OPS, op).toBe(true)
+    expect(readFileSync(path, 'utf8').replaceAll('\r\n', '\n')).toBe(sql)
+  }
 })
 
 it('cada operación sincronizable existe en el contrato IPC o es de sistema, y solo usa tablas sincronizables', () => {

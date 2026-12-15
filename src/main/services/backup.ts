@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 
 /**
@@ -126,14 +126,84 @@ export function copyDatabase(dbFile: string, target: string): { sizeBytes: numbe
   return { sizeBytes: statSync(target).size }
 }
 
-/** Crea un respaldo automático en `dir` y borra los vencidos. */
-export function createBackup(dbFile: string, dir: string, reason: BackupReason, now = Date.now()): BackupFile {
+// ---------- Comprobantes electrónicos (XML firmados y CDR) ----------
+
+/** Carpeta de XML/CDR dentro de la carpeta de datos, y su espejo dentro de la carpeta de respaldos automáticos. */
+export const EINVOICE_FOLDER = 'comprobantes'
+/** Respaldo copiado pero aún sin publicar (falta el espejo de comprobantes). */
+const PENDING_SUFFIX = '.pendiente'
+/** Espejo de comprobantes junto a una copia manual (USB): <carpeta elegida>/FarmaSys-comprobantes. */
+export const USB_EINVOICE_FOLDER = 'FarmaSys-comprobantes'
+const MAX_DEPTH = 4
+
+export interface MirrorResult {
+  copied: number
+  files: number
+}
+
+/**
+ * Copia los archivos de `src` a `dst` (recursivo) SIN BORRAR NUNCA nada en el destino: los XML y CDR deben
+ * conservarse por ley aunque la base se restaure a una fecha anterior.
+ *  - `update`: copia los que faltan o cambiaron (tamaño o fecha más nueva). Para respaldar.
+ *  - `missing`: solo los que faltan; jamás sobrescribe. Para recuperar tras restaurar.
+ * Cada archivo se escribe a un temporal y se renombra: un corte no deja un XML a medias con nombre válido.
+ * Se ignoran enlaces simbólicos y temporales.
+ */
+export function mirrorFolder(src: string, dst: string, mode: 'update' | 'missing', depth = 0): MirrorResult {
+  const result: MirrorResult = { copied: 0, files: 0 }
+  if (depth > MAX_DEPTH || !existsSync(src)) return result
+  for (const entry of readdirSync(src, { withFileTypes: true })) {
+    if (entry.name.endsWith('.tmp') || entry.isSymbolicLink()) continue
+    const from = join(src, entry.name)
+    const to = join(dst, entry.name)
+    if (entry.isDirectory()) {
+      const sub = mirrorFolder(from, to, mode, depth + 1)
+      result.copied += sub.copied
+      result.files += sub.files
+      continue
+    }
+    if (!entry.isFile()) continue
+    result.files++
+    const a = statSync(from)
+    let b: ReturnType<typeof lstatSync> | null = null
+    try {
+      b = lstatSync(to)
+    } catch {
+      // No existe en el destino.
+    }
+    if (b && (mode === 'missing' || (b.size === a.size && b.mtimeMs >= a.mtimeMs))) continue
+    if (b && !b.isFile()) continue
+    mkdirSync(dst, { recursive: true })
+    const tmp = `${to}.tmp`
+    copyFileSync(from, tmp)
+    utimesSync(tmp, a.atime, a.mtime)
+    renameSync(tmp, to)
+    result.copied++
+  }
+  return result
+}
+
+/** Crea un respaldo automático en `dir` (base + espejo de comprobantes) y borra los vencidos. */
+export function createBackup(dbFile: string, dir: string, reason: BackupReason, now = Date.now(), einvoiceDir: string | null = null): BackupFile & { einvoice: MirrorResult | null } {
   mkdirSync(dir, { recursive: true })
   const file = backupFileName(now, reason)
   const path = join(dir, file)
-  const { sizeBytes } = copyDatabase(dbFile, path)
+  // La copia queda con un nombre "pendiente" (invisible para la lista y el calendario) hasta que también se copiaron
+  // los comprobantes: si eso falla, no hay respaldo publicado y el calendario lo reintenta al minuto siguiente.
+  const staged = `${path}${PENDING_SUFFIX}`
+  let sizeBytes: number
+  let einvoice: MirrorResult | null
+  try {
+    sizeBytes = copyDatabase(dbFile, staged).sizeBytes
+    // El espejo es acumulativo (no se poda con los 30 días): los comprobantes se conservan siempre.
+    einvoice = einvoiceDir ? mirrorFolder(einvoiceDir, join(dir, EINVOICE_FOLDER), 'update') : null
+    renameSync(staged, path)
+  } catch (e) {
+    rmSync(staged, { force: true })
+    throw e
+  }
   pruneBackups(dir, now)
-  return { file, path, at: now, reason, sizeBytes }
+  return { file, path, at: now, reason, sizeBytes, einvoice }
 }
 
 /**
@@ -152,7 +222,11 @@ export function pruneBackups(dir: string, now = Date.now()): number {
       }
     })
   // Temporales propios que dejó un corte de luz (mismo patrón de nombre + .tmp).
-  for (const f of readdirSync(dir)) if (f.endsWith('.db.tmp') && FILE_RE.test(f.slice(0, -4))) rmSync(join(dir, f), { force: true })
+  for (const f of readdirSync(dir)) {
+    if (f.endsWith('.db.tmp') && FILE_RE.test(f.slice(0, -4))) rmSync(join(dir, f), { force: true })
+    if (f.endsWith(`.db${PENDING_SUFFIX}`) && FILE_RE.test(f.slice(0, -PENDING_SUFFIX.length))) rmSync(join(dir, f), { force: true })
+    if (f.endsWith(`.db${PENDING_SUFFIX}.tmp`) && FILE_RE.test(f.slice(0, -PENDING_SUFFIX.length - 4))) rmSync(join(dir, f), { force: true })
+  }
   return removed
 }
 

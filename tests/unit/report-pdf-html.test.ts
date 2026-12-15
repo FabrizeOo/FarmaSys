@@ -6,7 +6,7 @@ import { REPORT_PDF_MAX_ROWS, type ReportDoc } from '../../src/shared/reports'
 function document(): ReportDoc {
   return {
     reportId: 'ventas_detalle', title: 'Reporte', subtitle: null, from: '2026-11-13', to: '2026-11-13',
-    branchId: 'branch', branchName: 'Lima', issuer: { businessName: 'Farmacia', tradeName: null, ruc: '20100070970', address: '', sanitaryAuthorization: null, technicalDirector: null },
+    branchId: 'branch', branchName: 'Lima', issuer: { businessName: 'Farmacia', tradeName: null, ruc: '20100070970', address: '', sanitaryAuthorization: null, technicalDirector: null, logo: null },
     generatedAt: '2026-11-14T04:59:00.000Z', generatedBy: 'Ana', filters: [], summary: [], notes: [], signatures: [],
     orientation: 'landscape', withCosts: false,
     tables: [{ title: 'Detalle', columns: [{ header: 'Cliente', type: 'text' }, { header: 'Total', type: 'money' }], rows: [['Juan', 12345]], totals: ['TOTAL', 12345], empty: 'Sin datos' }]
@@ -23,7 +23,7 @@ describe('PDF HTML: seguridad y proyección de columnas', () => {
       if (place === 'título de tabla') { d.tables[0]!.title = attack; d.tables.push({ ...d.tables[0]!, title: 'Otra' }) }
       if (place === 'notas') { d.notes = [attack]; d.tables[0]!.notes = [attack] }
       if (place === 'firmas') d.signatures = [attack]
-      if (place === 'emisor') d.issuer = { businessName: attack, tradeName: `Comercial ${attack}`, address: attack, ruc: attack, technicalDirector: attack, sanitaryAuthorization: attack }
+      if (place === 'emisor') d.issuer = { businessName: attack, tradeName: `Comercial ${attack}`, address: attack, ruc: attack, technicalDirector: attack, sanitaryAuthorization: attack, logo: null }
       if (place === 'metadatos') { d.title = attack; d.subtitle = attack; d.branchName = attack; d.generatedBy = attack; d.filters = [{ label: attack, value: attack }] }
       if (place === 'encabezados') d.tables[0]!.columns[0]!.header = attack
       if (place === 'resumen') d.summary = [{ label: attack, value: attack, type: 'text' }]

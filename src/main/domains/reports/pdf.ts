@@ -123,7 +123,7 @@ export function renderReportHtml(doc: ReportDoc): string {
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>${esc(doc.title)}</title>
 <style>
   :root { --brand: #0f766e; --brand-dark: #134e4a; --soft: #e6f4f1; --zebra: #f6f8f9; --line: #d5dce1; --muted: #5b6770; --alert: #b42318; --alert-soft: #fdecea; }
@@ -131,6 +131,8 @@ export function renderReportHtml(doc: ReportDoc): string {
   html, body { margin: 0; padding: 0; }
   body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: #1f2933; font-size: 9pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   header.letterhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8mm; padding-bottom: 3mm; border-bottom: 2px solid var(--brand); }
+  header.letterhead .logo { flex: none; max-height: 20mm; max-width: 40mm; object-fit: contain; }
+  .issuer { flex: 1; }
   .issuer h1 { margin: 0 0 1mm; font-size: 16pt; color: var(--brand); letter-spacing: -0.2pt; }
   .issuer p { margin: 0.4mm 0; font-size: 8pt; color: var(--muted); }
   .meta { min-width: 70mm; max-width: 110mm; border: 1px solid var(--line); border-radius: 2mm; padding: 2mm 3mm; font-size: 8pt; }
@@ -176,6 +178,7 @@ export function renderReportHtml(doc: ReportDoc): string {
 </head>
 <body>
   <header class="letterhead">
+    ${i.logo ? `<img class="logo" alt="" src="${esc(i.logo)}">` : ''}
     <div class="issuer">
       <h1>${esc(i.tradeName || i.businessName)}</h1>
       ${issuerLines.map((l) => `<p>${esc(l)}</p>`).join('')}

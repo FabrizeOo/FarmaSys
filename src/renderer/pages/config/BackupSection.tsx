@@ -42,7 +42,7 @@ export function BackupSection() {
     setBusy('usb')
     try {
       const r = await call('backup.copyTo')
-      if (r.saved) toast.success('Copia guardada. Ya puede retirar la USB.')
+      if (r.saved) toast.success('Copia guardada (con la carpeta FarmaSys-comprobantes). Ya puede retirar la USB.')
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -69,6 +69,8 @@ export function BackupSection() {
           </ul>
           <p className="text-sm text-muted-foreground">
             Se guardan los últimos {status?.keepDays ?? 30} días. Cada copia se verifica antes de darla por buena.
+            Los comprobantes electrónicos (XML y constancias de SUNAT) también se copian y nunca se borran. Al copiar a una USB
+            quedan en la carpeta «FarmaSys-comprobantes» junto al archivo de respaldo: guárdela junto con él.
           </p>
           {status?.lastError && (
             <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
